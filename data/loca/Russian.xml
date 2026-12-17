@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<contentList>
+  <content contentuid="h8b5a09acgc280g4ce8g9ba9gb6f61876a897" version="1">Настройки автосбора</content>
+  <content contentuid="head03bbag2936g45a3gad1dgef0c053d36e5" version="1">Выбери, что True Auto Loot подбирает за тебя. Мод никогда не ворует, не берёт предметы для заданий и не открывает ничего запертого или с ловушкой.</content>
+  <content contentuid="h32873188g0cb2g49bdgb6efg37a0e86b913a" version="1">Собрать всё вокруг</content>
+  <content contentuid="hc8c6eca6g7d79g42fdg9bbbg8b9df55bae8d" version="1">Подобрать прямо сейчас всё вокруг тебя, что в True Auto Loot стоит на «Брать». Работает, даже если автоподбор выключен.</content>
+  <content contentuid="ha06064f0gafbcg44afg886eg5304ac84dff2" version="1">Добыча</content>
+  <content contentuid="h45e757a1g2b51g4c13g835eg99fdb52c0ecd" version="1">Предмет для задания</content>
+</contentList>

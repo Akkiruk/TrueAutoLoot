@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<contentList>
+  <content contentuid="h8b5a09acgc280g4ce8g9ba9gb6f61876a897" version="1">自动拾取设置</content>
+  <content contentuid="head03bbag2936g45a3gad1dgef0c053d36e5" version="1">选择 True Auto Loot 帮你捡什么。它从不偷东西，从不拿任务物品，也从不打开上锁或有陷阱的东西。</content>
+  <content contentuid="h32873188g0cb2g49bdgb6efg37a0e86b913a" version="1">拾取附近所有物品</content>
+  <content contentuid="hc8c6eca6g7d79g42fdg9bbbg8b9df55bae8d" version="1">立刻捡起你周围所有 True Auto Loot 设为“拾取”的东西。关掉自动拾取也能用。</content>
+  <content contentuid="ha06064f0gafbcg44afg886eg5304ac84dff2" version="1">拾取</content>
+  <content contentuid="h45e757a1g2b51g4c13g835eg99fdb52c0ecd" version="1">任务物品</content>
+</contentList>

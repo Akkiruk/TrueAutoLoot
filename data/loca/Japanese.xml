@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<contentList>
+  <content contentuid="h8b5a09acgc280g4ce8g9ba9gb6f61876a897" version="1">自動で拾う設定</content>
+  <content contentuid="head03bbag2936g45a3gad1dgef0c053d36e5" version="1">True Auto Lootが拾うものを選びます。盗みは絶対にせず、クエストアイテムも取らず、鍵や罠のかかったものも開けません。</content>
+  <content contentuid="h32873188g0cb2g49bdgb6efg37a0e86b913a" version="1">周りの物を全部拾う</content>
+  <content contentuid="hc8c6eca6g7d79g42fdg9bbbg8b9df55bae8d" version="1">True Auto Lootで「拾う」にしているものを、今すぐ周りから全部拾います。自動で拾うをオフにしていても使えます。</content>
+  <content contentuid="ha06064f0gafbcg44afg886eg5304ac84dff2" version="1">拾う</content>
+  <content contentuid="h45e757a1g2b51g4c13g835eg99fdb52c0ecd" version="1">クエストアイテム</content>
+</contentList>

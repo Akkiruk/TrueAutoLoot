@@ -1,0 +1,25 @@
+// glows put on loot and on chests or bodies with loot inside. They run out on their own, so
+// nothing stays behind if the mod is taken out
+new entry "TRUEAUTOLOOT_GLOW"
+type "StatusData"
+data "StatusType" "BOOST"
+data "DisplayName" "ha06064f0gafbcg44afg886eg5304ac84dff2;1"
+data "StatusEffect" "e207710c-dabd-4681-aadf-aeb83f0bbdc9"
+data "StackId" "TRUEAUTOLOOT_GLOW"
+data "StatusPropertyFlags" "ApplyToDead;DisableCombatlog;DisableOverhead;DisablePortraitIndicator;IgnoreResting"
+data "StatusGroups" "SG_RemoveOnRespec"
+
+new entry "TRUEAUTOLOOT_GLOW_QUEST"
+type "StatusData"
+data "StatusType" "BOOST"
+using "TRUEAUTOLOOT_GLOW"
+data "DisplayName" "h45e757a1g2b51g4c13g835eg99fdb52c0ecd;1"
+data "StatusEffect" "423ef553-a009-40d0-b110-1f5398b1b774"
+data "StackId" "TRUEAUTOLOOT_GLOW_QUEST"
+
+new entry "TRUEAUTOLOOT_GLOW_LOCKED"
+type "StatusData"
+data "StatusType" "BOOST"
+using "TRUEAUTOLOOT_GLOW"
+data "StatusEffect" "f4ee8056-d215-4493-9509-899c642c371d"
+data "StackId" "TRUEAUTOLOOT_GLOW_LOCKED"
