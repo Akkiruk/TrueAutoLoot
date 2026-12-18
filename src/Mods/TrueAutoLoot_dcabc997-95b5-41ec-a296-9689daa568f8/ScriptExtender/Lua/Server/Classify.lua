@@ -22,53 +22,53 @@ local TAG = {
 local cache = {}
 
 -- stats attributes depend on the modifier list, reading a missing one throws
-local function get(stat, key)
-    local ok, v = pcall(function() return stat[key] end)
-    if ok then return v end
+local function readStat(statEntry, field)
+    local ok, value = pcall(function() return statEntry[field] end)
+    if ok then return value end
 end
 
-local function tagged(item, tag)
-    return Osi.IsTagged(item, tag) == 1
+local function tagged(itemGuid, tagId)
+    return Osi.IsTagged(itemGuid, tagId) == 1
 end
 
-local function bases(statsId)
-    local set, name = {}, statsId
+local function statBases(statsId)
+    local baseSet, statName = {}, statsId
     for _ = 1, 12 do
-        if not name or name == "" or set[name] then break end
-        set[name] = true
-        local s = Ext.Stats.Get(name)
-        name = s and s.Using
+        if not statName or statName == "" or baseSet[statName] then break end
+        baseSet[statName] = true
+        local statEntry = Ext.Stats.Get(statName)
+        statName = statEntry and statEntry.Using
     end
-    return set
+    return baseSet
 end
 
-local function hasBase(set, ...)
+local function hasBase(baseSet, ...)
     for _, wanted in ipairs({ ... }) do
         if wanted:sub(-1) == "*" then
-            local pre = wanted:sub(1, -2)
-            for name in pairs(set) do
-                if name:sub(1, #pre) == pre then return true end
+            local prefix = wanted:sub(1, -2)
+            for baseName in pairs(baseSet) do
+                if baseName:sub(1, #prefix) == prefix then return true end
             end
-        elseif set[wanted] then
+        elseif baseSet[wanted] then
             return true
         end
     end
     return false
 end
 
-local function useActions(tpl)
-    local ok, list = pcall(function()
-        local t = Ext.Template.GetTemplate(tpl)
-        return t and t.OnUsePeaceActions
+local function useActions(template)
+    local ok, actions = pcall(function()
+        local found = Ext.Template.GetTemplate(template)
+        return found and found.OnUsePeaceActions
     end)
-    return ok and list or nil
+    return ok and actions or nil
 end
 
 local GEAR = { weapon = true, shield = true, armor = true, jewelry = true, instrument = true, clothes = true }
 
-local function gearType(stat)
-    if stat.ModifierList == "Weapon" then return "weapon" end
-    local slot = get(stat, "Slot") or ""
+local function gearType(statEntry)
+    if statEntry.ModifierList == "Weapon" then return "weapon" end
+    local slot = readStat(statEntry, "Slot") or ""
     if slot == "Melee Offhand Weapon" then return "shield" end
     if slot == "Amulet" or slot == "Ring" then return "jewelry" end
     if slot == "MusicalInstrument" then return "instrument" end
@@ -76,87 +76,87 @@ local function gearType(stat)
     return "armor"
 end
 
-local function itemType(item, stat, base, tpl)
-    if Osi.IsContainer(item) == 1 then return "container" end
-    local list = stat and stat.ModifierList
-    if list == "Weapon" or list == "Armor" then
+local function itemType(itemGuid, statEntry, base, template)
+    if Osi.IsContainer(itemGuid) == 1 then return "container" end
+    local modList = statEntry and statEntry.ModifierList
+    if modList == "Weapon" or modList == "Armor" then
         -- Weightless' salami is a club you can eat
-        if list == "Weapon" and (Osi.ItemGetSupplyValue(item) or 0) > 0 then return "camp" end
-        return gearType(stat)
+        if modList == "Weapon" and (Osi.ItemGetSupplyValue(itemGuid) or 0) > 0 then return "camp" end
+        return gearType(statEntry)
     end
-    if tagged(item, TAG.key) then return "key" end
-    if tagged(item, TAG.scroll) or base._MagicScroll then return "scroll" end
-    if tagged(item, TAG.elixir) then return "elixir" end
+    if tagged(itemGuid,TAG.key) then return "key" end
+    if tagged(itemGuid,TAG.scroll) or base._MagicScroll then return "scroll" end
+    if tagged(itemGuid,TAG.elixir) then return "elixir" end
     -- oils are coatings that inherit from _Potion
-    if tagged(item, TAG.coating) then return "coating" end
-    if tagged(item, TAG.potion) or base._Potion then return "potion" end
+    if tagged(itemGuid,TAG.coating) then return "coating" end
+    if tagged(itemGuid,TAG.potion) or base._Potion then return "potion" end
     if base._Poison then return "coating" end
-    if tagged(item, TAG.arrow) or base._Arrow then return "arrow" end
-    if tagged(item, TAG.grenade) or base._Grenade then return "grenade" end
+    if tagged(itemGuid,TAG.arrow) or base._Arrow then return "arrow" end
+    if tagged(itemGuid,TAG.grenade) or base._Grenade then return "grenade" end
     -- water gets thrown to soak enemies and put out fires, players don't count it as junk
     if hasBase(base, "CONS_DRINK_Water*") then return "grenade" end
-    if tagged(item, TAG.alch) or tagged(item, TAG.ingredient) or base.BASE_ALCH_Ingredient or base.BASE_ALCH_Extract then
+    if tagged(itemGuid,TAG.alch) or tagged(itemGuid,TAG.ingredient) or base.BASE_ALCH_Ingredient or base.BASE_ALCH_Extract then
         return "ingredient"
     end
-    if tagged(item, TAG.dye) or base._Dyes then return "dye" end
+    if tagged(itemGuid,TAG.dye) or base._Dyes then return "dye" end
     -- plates and cups carry the FOOD tag too, they only count when they're worth camp supplies
-    if (Osi.ItemGetSupplyValue(item) or 0) > 0 or tagged(item, TAG.camp) then return "camp" end
-    if tagged(item, TAG.book) or hasBase(base, "OBJ_Book*", "BOOK_*") then return "book" end
-    if tagged(item, TAG.lockpick) or hasBase(base, "OBJ_Kit_ThievesTools", "OBJ_Kit_TrapDisarm", "OBJ_Camp_Pack*") then
+    if (Osi.ItemGetSupplyValue(itemGuid) or 0) > 0 or tagged(itemGuid,TAG.camp) then return "camp" end
+    if tagged(itemGuid,TAG.book) or hasBase(base, "OBJ_Book*", "BOOK_*") then return "book" end
+    if tagged(itemGuid,TAG.lockpick) or hasBase(base, "OBJ_Kit_ThievesTools", "OBJ_Kit_TrapDisarm", "OBJ_Camp_Pack*") then
         return "tool"
     end
-    local cat = stat and get(stat, "ObjectCategory") or ""
-    if cat:find("^PreciousGem") or base.OBJ_GemGeneric then return "gem" end
-    local acts = useActions(tpl)
-    if acts and #acts > 0 then return "usable" end
+    local category = statEntry and readStat(statEntry, "ObjectCategory") or ""
+    if category:find("^PreciousGem") or base.OBJ_GemGeneric then return "gem" end
+    local actions = useActions(template)
+    if actions and #actions > 0 then return "usable" end
     return "misc"
 end
 
-local function build(item, tpl, statsId)
-    local stat = statsId and Ext.Stats.Get(statsId)
-    local base = bases(statsId)
-    local info = { tpl = tpl, stats = statsId }
-    info.gold = base._Gold == true or tpl == GOLD
-    info.type = itemType(item, stat, base, tpl)
-    info.gear = GEAR[info.type] == true
-    info.rotten = statsId ~= nil and statsId:find("Rotten") ~= nil
-    info.statRarity = stat and get(stat, "Rarity")
-    return info
+local function buildInfo(itemGuid, template, statsId)
+    local statEntry = statsId and Ext.Stats.Get(statsId)
+    local base = statBases(statsId)
+    local itemInfo = { tpl = template, stats = statsId }
+    itemInfo.gold = base._Gold == true or template == GOLD
+    itemInfo.type = itemType(itemGuid, statEntry, base, template)
+    itemInfo.gear = GEAR[itemInfo.type] == true
+    itemInfo.rotten = statsId ~= nil and statsId:find("Rotten") ~= nil
+    itemInfo.statRarity = statEntry and readStat(statEntry, "Rarity")
+    return itemInfo
 end
 
-function Classify.get(item, e)
-    local tpl = uid(Osi.GetTemplate(item)) or (e.ServerItem and e.ServerItem.Template and e.ServerItem.Template.Id)
-    local statsId = e.Data and e.Data.StatsId
-    if not tpl then return nil end
-    local key = tpl .. "|" .. tostring(statsId)
-    local info = cache[key]
-    if not info then
-        info = build(item, tpl, statsId)
-        cache[key] = info
+function Classify.get(itemGuid, entity)
+    local template = uid(Osi.GetTemplate(itemGuid)) or (entity.ServerItem and entity.ServerItem.Template and entity.ServerItem.Template.Id)
+    local statsId = entity.Data and entity.Data.StatsId
+    if not template then return nil end
+    local cacheKey = template .. "|" .. tostring(statsId)
+    local itemInfo = cache[cacheKey]
+    if not itemInfo then
+        itemInfo = buildInfo(itemGuid, template, statsId)
+        cache[cacheKey] = itemInfo
     end
-    return info
+    return itemInfo
 end
 
 local RARITY = { Common = 0, Uncommon = 1, Rare = 2, VeryRare = 3, Epic = 3, Legendary = 4, Unique = 4, Divine = 4, Sentinel = 0 }
 
 -- 0 Common .. 4 Legendary. Value.Rarity counts like the stats do (see Smart Bags 1.0.17)
-function Classify.rarity(e, info)
-    local r = e.Value and e.Value.Rarity
-    if type(r) == "number" then return r end
-    return RARITY[tostring(r or info.statRarity or "")] or 0
+function Classify.rarity(entity, itemInfo)
+    local rarity = entity.Value and entity.Value.Rarity
+    if type(rarity) == "number" then return rarity end
+    return RARITY[tostring(rarity or itemInfo.statRarity or "")] or 0
 end
 
-function Classify.value(e)
-    return e.Value and tonumber(e.Value.Value) or 0
+function Classify.value(entity)
+    return entity.Value and tonumber(entity.Value.Value) or 0
 end
 
 -- the scripts also hand out and check plain stuff by template (healing potions, daggers, food),
 -- so a template match only counts for the one-off kinds. The exact placed item always counts
 local ONEOFF = { key = true, book = true, misc = true, usable = true }
 
-function Classify.quest(item, info)
-    if Osi.IsStoryItem(item) == 1 or QUEST_ITEMS[item] then return true end
-    return ONEOFF[info.type] == true and QUEST_ITEMS[info.tpl] == true
+function Classify.quest(itemGuid, itemInfo)
+    if Osi.IsStoryItem(itemGuid) == 1 or QUEST_ITEMS[itemGuid] then return true end
+    return ONEOFF[itemInfo.type] == true and QUEST_ITEMS[itemInfo.tpl] == true
 end
 
 local CAT = {
@@ -166,25 +166,25 @@ local CAT = {
 }
 
 -- which row of the window an item falls under, nil for things we never pick up on our own
-function Classify.cat(e, info)
-    if info.gold then return "gold" end
+function Classify.cat(entity, itemInfo)
+    if itemInfo.gold then return "gold" end
     -- rotten food is worth a camp supply point or two, but nobody wants to carry it
-    if info.rotten then return "junk" end
-    if info.gear then return Classify.rarity(e, info) > 0 and "magic" or "plain" end
-    if CAT[info.type] then return CAT[info.type] end
-    if (info.type == "misc" or info.type == "usable") and Classify.value(e) > 0 then return "junk" end
+    if itemInfo.rotten then return "junk" end
+    if itemInfo.gear then return Classify.rarity(entity, itemInfo) > 0 and "magic" or "plain" end
+    if CAT[itemInfo.type] then return CAT[itemInfo.type] end
+    if (itemInfo.type == "misc" or itemInfo.type == "usable") and Classify.value(entity) > 0 then return "junk" end
 end
 
 -- the name it's shown with; the handle is the same in every language, so "never pick this up"
 -- covers every copy that looks the same to the player, whatever template it came from
-function Classify.nameKey(e)
-    local ok, h = pcall(function() return e.DisplayName.Name.Handle.Handle end)
-    if ok and type(h) == "string" and h:sub(1, 1) == "h" then return h end
+function Classify.nameKey(entity)
+    local ok, handle = pcall(function() return entity.DisplayName.Name.Handle.Handle end)
+    if ok and type(handle) == "string" and handle:sub(1, 1) == "h" then return handle end
 end
 
-function Classify.name(item)
-    local h = Osi.GetDisplayName(item)
-    return h and Ext.Loca.GetTranslatedString(h) or ""
+function Classify.name(itemGuid)
+    local handle = Osi.GetDisplayName(itemGuid)
+    return handle and Ext.Loca.GetTranslatedString(handle) or ""
 end
 
 function Classify.reset()

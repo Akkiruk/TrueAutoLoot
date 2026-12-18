@@ -1,37 +1,37 @@
 -- "(Empty)" on chest names. Only changed on this client, so it never ends up in a save
 local labeled = {} -- chest -> the name handle it had
 
-local function nameOf(e)
-    return e and e.DisplayName and e.DisplayName.Name.Handle
+local function nameOf(entity)
+    return entity and entity.DisplayName and entity.DisplayName.Name.Handle
 end
 
-local function mark(box)
-    if labeled[box] then return end
-    local h = nameOf(Ext.Entity.Get(box))
-    if not h or h.Handle == "ls::TranslatedStringRepository::s_HandleUnknown" then return end
-    local orig = h.Handle
-    local ours = orig .. "_tal_empty"
-    Ext.Loca.UpdateTranslatedString(ours, L("%s (Empty)", Ext.Loca.GetTranslatedString(orig)))
-    h.Handle = ours
-    labeled[box] = orig
+local function addLabel(chestGuid)
+    if labeled[chestGuid] then return end
+    local nameRef = nameOf(Ext.Entity.Get(chestGuid))
+    if not nameRef or nameRef.Handle == "ls::TranslatedStringRepository::s_HandleUnknown" then return end
+    local original = nameRef.Handle
+    local emptyHandle = original .. "_tal_empty"
+    Ext.Loca.UpdateTranslatedString(emptyHandle, L("%s (Empty)", Ext.Loca.GetTranslatedString(original)))
+    nameRef.Handle = emptyHandle
+    labeled[chestGuid] = original
 end
 
-local function unmark(box)
-    local orig = labeled[box]
-    labeled[box] = nil
-    local h = orig and nameOf(Ext.Entity.Get(box))
-    if h then h.Handle = orig end
+local function removeLabel(chestGuid)
+    local original = labeled[chestGuid]
+    labeled[chestGuid] = nil
+    local nameRef = original and nameOf(Ext.Entity.Get(chestGuid))
+    if nameRef then nameRef.Handle = original end
 end
 
-Net.Empty:SetHandler(function(data)
-    if data.reset then
-        for box in pairs(labeled) do unmark(box) end
+Net.Empty:SetHandler(function(payload)
+    if payload.reset then
+        for chestGuid in pairs(labeled) do removeLabel(chestGuid) end
     end
-    for _, box in ipairs(data.off or {}) do unmark(box) end
-    for _, box in ipairs(data.on or {}) do mark(box) end
+    for _, chestGuid in ipairs(payload.off or {}) do removeLabel(chestGuid) end
+    for _, chestGuid in ipairs(payload.on or {}) do addLabel(chestGuid) end
 end)
 
-Ext.Events.GameStateChanged:Subscribe(function(e)
-    local to = tostring(e.ToState)
-    if to == "UnloadLevel" or to == "UnloadSession" or to == "Menu" then labeled = {} end
+Ext.Events.GameStateChanged:Subscribe(function(event)
+    local state = tostring(event.ToState)
+    if state == "UnloadLevel" or state == "UnloadSession" or state == "Menu" then labeled = {} end
 end)

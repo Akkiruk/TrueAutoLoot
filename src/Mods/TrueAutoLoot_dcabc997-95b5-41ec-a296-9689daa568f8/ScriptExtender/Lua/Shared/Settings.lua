@@ -24,7 +24,7 @@ Settings.CATS = {
 Settings.RANGE_MIN, Settings.RANGE_MAX = 3, 15
 
 function Settings.defaults()
-    local s = {
+    local settings = {
         v = 1,
         auto = true,
         range = 8,
@@ -42,32 +42,32 @@ function Settings.defaults()
         cats = {},
         never = {},
     }
-    for _, c in ipairs(Settings.CATS) do s.cats[c.id] = c.def end
-    return s
+    for _, category in ipairs(Settings.CATS) do settings.cats[category.id] = category.def end
+    return settings
 end
 
-local function isMode(v)
-    return v == "take" or v == "glow" or v == "off"
+local function isMode(value)
+    return value == "take" or value == "glow" or value == "off"
 end
 
 -- anything missing or broken gets the default, so an old or hand-edited copy can't break anything
-function Settings.clean(s)
-    local d = Settings.defaults()
-    if type(s) ~= "table" then return d end
-    for k, v in pairs(d) do
-        if type(v) ~= "table" and type(s[k]) == type(v) then d[k] = s[k] end
+function Settings.clean(saved)
+    local result = Settings.defaults()
+    if type(saved) ~= "table" then return result end
+    for field, value in pairs(result) do
+        if type(value) ~= "table" and type(saved[field]) == type(value) then result[field] = saved[field] end
     end
-    if d.who ~= "party" and d.who ~= "main" and d.who ~= "active" then d.who = "party" end
-    d.range = math.max(Settings.RANGE_MIN, math.min(Settings.RANGE_MAX, math.floor(d.range + 0.5)))
-    if type(s.cats) == "table" then
-        for id in pairs(d.cats) do
-            if isMode(s.cats[id]) then d.cats[id] = s.cats[id] end
+    if result.who ~= "party" and result.who ~= "main" and result.who ~= "active" then result.who = "party" end
+    result.range = math.max(Settings.RANGE_MIN, math.min(Settings.RANGE_MAX, math.floor(result.range + 0.5)))
+    if type(saved.cats) == "table" then
+        for catId in pairs(result.cats) do
+            if isMode(saved.cats[catId]) then result.cats[catId] = saved.cats[catId] end
         end
     end
-    if type(s.never) == "table" then
-        for k, name in pairs(s.never) do
-            if type(k) == "string" and type(name) == "string" then d.never[k] = name end
+    if type(saved.never) == "table" then
+        for nameKey, name in pairs(saved.never) do
+            if type(nameKey) == "string" and type(name) == "string" then result.never[nameKey] = name end
         end
     end
-    return d
+    return result
 end

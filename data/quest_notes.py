@@ -59,32 +59,32 @@ callname = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(")
 literal_arg = re.compile(r"([A-Za-z0-9_]*?)_?(" + GUID + r")\s*$")
 
 
-def args_of(s):
-    out, depth, cur = [], 0, ""
-    for ch in s:
-        depth += (ch == "(") - (ch == ")")
-        if ch == "," and depth == 0:
-            out.append(cur)
-            cur = ""
+def args_of(text):
+    result, depth, current = [], 0, ""
+    for char in text:
+        depth += (char == "(") - (char == ")")
+        if char == "," and depth == 0:
+            result.append(current)
+            current = ""
         else:
-            cur += ch
-    out.append(cur)
-    return [re.sub(r"^\s*\([A-Z]+\)", "", a).strip() for a in out]
+            current += char
+    result.append(current)
+    return [re.sub(r"^\s*\([A-Z]+\)", "", arg).strip() for arg in result]
 
 
 def calls(text):
     found_calls, i = [], 0
     while True:
-        m = callname.search(text, i)
-        if not m:
+        match = callname.search(text, i)
+        if not match:
             return found_calls
-        depth, j = 1, m.end()
+        depth, j = 1, match.end()
         while j < len(text) and depth:
             depth += (text[j] == "(") - (text[j] == ")")
             j += 1
-        name = m.group(1)
+        name = match.group(1)
         if not name.isupper() or "_" in name:  # (ITEM) and friends are casts
-            found_calls.append((name, args_of(text[m.end():j - 1])))
+            found_calls.append((name, args_of(text[match.end():j - 1])))
         i = j
 
 
@@ -94,32 +94,32 @@ def story(name):
 
 found, bodies, named_seen = set(), set(), set()
 blocks = []
-for d, _, fs in os.walk(goals):
-    for f in fs:
-        if not f.endswith(".txt"):
+for folder, _, files in os.walk(goals):
+    for filename in files:
+        if not filename.endswith(".txt"):
             continue
-        kind, cur = None, []
-        for line in open(os.path.join(d, f), encoding="utf-8", errors="replace"):
-            bodies.update(m.group(1) for m in body.finditer(line))
+        kind, current = None, []
+        for line in open(os.path.join(folder, filename), encoding="utf-8", errors="replace"):
+            bodies.update(match.group(1) for match in body.finditer(line))
             line = line.split("//")[0]
-            m = head.match(line)
-            if m:
-                blocks.append((kind, cur))
-                kind, cur = m.group(1), []
+            match = head.match(line)
+            if match:
+                blocks.append((kind, current))
+                kind, current = match.group(1), []
                 continue
-            cur.append(line)
+            current.append(line)
             if skip.match(line):
                 continue
-            for m in cast.finditer(line):
-                kind_, name, g = m.groups()
-                if kind_ == "ITEM" and not name.startswith("S_") or kind_ != "ITEM" and not generic.search(name):
-                    found.add(g)
-            for m in named.finditer(line):
-                if m.group(1).startswith("S_"):
-                    named_seen.add(m.group(2))
-                elif bookish.search(m.group(1)):
-                    found.add(m.group(2))
-        blocks.append((kind, cur))
+            for match in cast.finditer(line):
+                cast_type, name, guid = match.groups()
+                if cast_type == "ITEM" and not name.startswith("S_") or cast_type != "ITEM" and not generic.search(name):
+                    found.add(guid)
+            for match in named.finditer(line):
+                if match.group(1).startswith("S_"):
+                    named_seen.add(match.group(2))
+                elif bookish.search(match.group(1)):
+                    found.add(match.group(2))
+        blocks.append((kind, current))
 
 # every call with its part of the rule: head (the PROC/QRY being defined), if, then, or fact
 rules, uses = [], collections.defaultdict(set)
@@ -131,24 +131,24 @@ for kind, lines in blocks:
         pieces = then.split(text, maxsplit=1)
         parts = [("if", pieces[0]), ("then", pieces[1] if len(pieces) > 1 else "")]
     rule = []
-    for part, t in parts:
-        for i, (name, args) in enumerate(calls(t)):
+    for part, part_text in parts:
+        for i, (name, args) in enumerate(calls(part_text)):
             if skip.match(name):
                 continue
             rule.append((name, args, "head" if part == "if" and i == 0 and kind in ("PROC", "QRY") else part))
     rules.append(rule)
     for name, args, _ in rule:
-        for k, a in enumerate(args):
-            m = literal_arg.match(a)
-            if m and m.group(1).startswith("S_"):
-                uses[m.group(2)].add((name, k))
+        for k, arg in enumerate(args):
+            match = literal_arg.match(arg)
+            if match and match.group(1).startswith("S_"):
+                uses[match.group(2)].add((name, k))
 
 hot = {}  # (story list or helper, argument) -> hops from a real pickup check
 
 
 def listed(table, name, k):
-    p = table.get(name, False)
-    return p is None or (p is not False and k in p)
+    positions = table.get(name, False)
+    return positions is None or (positions is not False and k in positions)
 
 
 def hop(name, k):
@@ -165,34 +165,34 @@ changed = True
 while changed:
     changed = False
     for rule in rules:
-        byvar = collections.defaultdict(list)
+        by_var = collections.defaultdict(list)
         for name, args, part in rule:
-            for k, a in enumerate(args):
-                if a.startswith("_") and a != "_" and not who.search(a):
-                    byvar[a].append((name, k, part))
-        for spots in byvar.values():
-            near = [h for h in (hop(n, k) for n, k, _ in spots) if h is not None]
+            for k, arg in enumerate(args):
+                if arg.startswith("_") and arg != "_" and not who.search(arg):
+                    by_var[arg].append((name, k, part))
+        for spots in by_var.values():
+            near = [steps for steps in (hop(name, k) for name, k, _ in spots) if steps is not None]
             if not near or min(near) >= HOPS:
                 continue
             # the list being read or the helper being defined learns it, a helper that just gets
             # handed the item afterwards doesn't
-            for n, k, part in spots:
-                if part in ("if", "head") and story(n) and hot.get((n, k), 99) > min(near) + 1:
-                    hot[(n, k)] = min(near) + 1
+            for name, k, part in spots:
+                if part in ("if", "head") and story(name) and hot.get((name, k), 99) > min(near) + 1:
+                    hot[(name, k)] = min(near) + 1
                     changed = True
 
-found.update(g for g, used in uses.items() if any(matters(n, k) for n, k in used))
+found.update(guid for guid, used in uses.items() if any(matters(name, k) for name, k in used))
 # named somewhere that isn't a plain call, can't tell what it's for: keep it safe
 found.update(named_seen - set(uses))
 
 lua = ["-- generated by data/quest_notes.py from the quest scripts, don't edit by hand",
        "QUEST_ITEMS = {"]
-lua += [f'    ["{g}"] = true,' for g in sorted(found)]
+lua += [f'    ["{guid}"] = true,' for guid in sorted(found)]
 lua.append("}")
 lua.append("SCRIPT_BODIES = {")
-lua += [f'    ["{g}"] = true,' for g in sorted(bodies)]
+lua += [f'    ["{guid}"] = true,' for guid in sorted(bodies)]
 lua.append("}")
-out = os.path.join(root, "Mods", "TrueAutoLoot_dcabc997-95b5-41ec-a296-9689daa568f8", "ScriptExtender", "Lua",
-                   "Server", "QuestItems.lua")
-open(out, "w", encoding="utf-8").write("\n".join(lua) + "\n")
+out_path = os.path.join(root, "Mods", "TrueAutoLoot_dcabc997-95b5-41ec-a296-9689daa568f8", "ScriptExtender", "Lua",
+                        "Server", "QuestItems.lua")
+open(out_path, "w", encoding="utf-8").write("\n".join(lua) + "\n")
 print(len(found), "quest items,", len(bodies), "bodies with a scene")

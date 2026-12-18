@@ -5,40 +5,40 @@ local RED = { 0.95, 0.45, 0.4, 1 }
 local PURPLE = { 0.8, 0.6, 1, 1 }
 local BLUE = { 0.55, 0.7, 1, 1 }
 
-local opts -- this player's settings, as the server last sent them
-local log = {}
-local win, logWin, welcomeWin
+local settings -- this player's settings, as the server last sent them
+local pickups = {}
+local window, logWindow, welcomeWindow
 local ready = false
 
 local catName = {}
-for _, c in ipairs(Settings.CATS) do catName[c.id] = c.name end
+for _, category in ipairs(Settings.CATS) do catName[category.id] = category.name end
 
 local function newWindow(title)
     return Lang.font(Ext.IMGUI.NewWindow(L(title)))
 end
 
-local function note(parent, text, color)
-    local txt = parent:AddText(text)
-    txt.TextWrapPos = 0
-    txt:SetColor("Text", color or GREY)
-    return txt
+local function addNote(parent, message, color)
+    local label = parent:AddText(message)
+    label.TextWrapPos = 0
+    label:SetColor("Text", color or GREY)
+    return label
 end
 
-local function tip(widget, text)
-    widget:Tooltip():AddText(text).TextWrapPos = 420
+local function addTooltip(widget, message)
+    widget:Tooltip():AddText(message).TextWrapPos = 420
     return widget
 end
 
-local function clear(parent)
+local function clearChildren(parent)
     for _, child in ipairs(parent.Children) do child:Destroy() end
 end
 
-local function ask(channel, data, done)
-    Net[channel]:RequestToServer(data or {}, function(reply)
-        if reply.settings then opts = reply.settings end
-        if reply.never and opts then opts.never = reply.never end
-        if reply.log then log = reply.log end
-        if done then done(reply) end
+local function askServer(channel, request, onReply)
+    Net[channel]:RequestToServer(request or {}, function(reply)
+        if reply.settings then settings = reply.settings end
+        if reply.never and settings then settings.never = reply.never end
+        if reply.log then pickups = reply.log end
+        if onReply then onReply(reply) end
     end)
 end
 
@@ -48,9 +48,9 @@ local render, fillLog
 local sendSeq = 0
 local function changed()
     sendSeq = sendSeq + 1
-    local mine = sendSeq
+    local mySeq = sendSeq
     Ext.Timer.WaitFor(300, function()
-        if mine == sendSeq and opts then ask("Set", { settings = opts }) end
+        if mySeq == sendSeq and settings then askServer("Set", { settings = settings }) end
     end)
 end
 
@@ -61,7 +61,7 @@ local function redraw()
     pending = true
     Ext.Timer.WaitFor(1, function()
         pending = false
-        if win and win.Open then render() end
+        if window and window.Open then render() end
     end)
 end
 
@@ -73,174 +73,174 @@ local MODES = {
 
 local function categories(parent)
     parent:AddSeparatorText(L("What to pick up"))
-    note(parent, L("For each kind of thing, choose Take, Sparkle or Leave. Hover over a name to see what it covers."))
-    local grid = parent:AddTable("TALcats", 4)
+    addNote(parent, L("For each kind of thing, choose Take, Sparkle or Leave. Hover over a name to see what it covers."))
+    local catTable = parent:AddTable("TALcats", 4)
     -- shares of the width, so longer words in other languages still fit
-    grid:AddColumn("Kind", "WidthStretch", 1.6)
-    for i = 1, 3 do grid:AddColumn("Mode" .. i, "WidthStretch", 1) end
-    for _, c in ipairs(Settings.CATS) do
-        local row = grid:AddRow()
-        local name = row:AddCell():AddText(L(c.name))
-        name.TextWrapPos = 0
-        tip(name, L(c.what))
+    catTable:AddColumn("Kind", "WidthStretch", 1.6)
+    for i = 1, 3 do catTable:AddColumn("Mode" .. i, "WidthStretch", 1) end
+    for _, category in ipairs(Settings.CATS) do
+        local tableRow = catTable:AddRow()
+        local nameText = tableRow:AddCell():AddText(L(category.name))
+        nameText.TextWrapPos = 0
+        addTooltip(nameText, L(category.what))
         local radios = {}
-        for i, mode in ipairs(MODES) do
-            local radio = row:AddCell():AddRadioButton(L(mode.name) .. "##" .. c.id .. mode.id, opts.cats[c.id] == mode.id)
-            radio:SetColor("Text", mode.color)
-            tip(radio, L("%s: %s", L(c.name), L(mode.desc)))
+        for i, pickMode in ipairs(MODES) do
+            local radio = tableRow:AddCell():AddRadioButton(L(pickMode.name) .. "##" .. category.id .. pickMode.id, settings.cats[category.id] == pickMode.id)
+            radio:SetColor("Text", pickMode.color)
+            addTooltip(radio, L("%s: %s", L(category.name), L(pickMode.desc)))
             radio.OnChange = function()
                 for j, other in ipairs(radios) do other.Active = j == i end
-                opts.cats[c.id] = mode.id
+                settings.cats[category.id] = pickMode.id
                 changed()
             end
             radios[i] = radio
         end
     end
-    note(parent, L("Sparkle: the thing stays where it is and glows red. If it's inside a chest or on a body, the chest or body glows."), RED)
-    note(parent, L("Quest items are never picked up for you, because picking them up can start a scene. They glow purple instead, grab them yourself."), PURPLE)
+    addNote(parent, L("Sparkle: the thing stays where it is and glows red. If it's inside a chest or on a body, the chest or body glows."), RED)
+    addNote(parent, L("Quest items are never picked up for you, because picking them up can start a scene. They glow purple instead, grab them yourself."), PURPLE)
 end
 
 local function showLog()
-    if not logWin then
-        logWin = newWindow(N("What did it pick up?"))
-        logWin.Closeable = true
-        local vp = Ext.IMGUI.GetViewportSize()
-        logWin:SetSize({ math.max(560, vp[1] * 0.3), math.max(520, vp[2] * 0.55) }, "FirstUseEver")
+    if not logWindow then
+        logWindow = newWindow(N("What did it pick up?"))
+        logWindow.Closeable = true
+        local viewport = Ext.IMGUI.GetViewportSize()
+        logWindow:SetSize({ math.max(560, viewport[1] * 0.3), math.max(520, viewport[2] * 0.55) }, "FirstUseEver")
         -- next to the settings, not on top of them
-        logWin:SetPos({ vp[1] * 0.4, vp[2] * 0.06 }, "FirstUseEver")
+        logWindow:SetPos({ viewport[1] * 0.4, viewport[2] * 0.06 }, "FirstUseEver")
     end
-    logWin.Open = true
-    logWin.Visible = true
-    ask("Log", {}, function() fillLog() end)
+    logWindow.Open = true
+    logWindow.Visible = true
+    askServer("Log", {}, function() fillLog() end)
     fillLog()
 end
 
 render = function()
-    clear(win)
-    if not opts then
-        note(win, L("Load a save first."))
+    clearChildren(window)
+    if not settings then
+        addNote(window, L("Load a save first."))
         return
     end
 
-    local auto = win:AddCheckbox(L("Pick things up automatically as I walk around"), opts.auto)
-    auto.OnChange = function(box)
-        opts.auto = box.Checked
+    local autoBox = window:AddCheckbox(L("Pick things up automatically as I walk around"), settings.auto)
+    autoBox.OnChange = function(checkbox)
+        settings.auto = checkbox.Checked
         changed()
         redraw()
     end
-    if opts.auto then
-        note(win, L("On. Whatever is set to Take below gets picked up when you walk near it. It waits until fights and conversations are over."), GREEN)
+    if settings.auto then
+        addNote(window, L("On. Whatever is set to Take below gets picked up when you walk near it. It waits until fights and conversations are over."), GREEN)
     else
-        note(win, L("Off. Things only get picked up when you press the button below, or cast Loot Everything Nearby from your hotbar."))
+        addNote(window, L("Off. Things only get picked up when you press the button below, or cast Loot Everything Nearby from your hotbar."))
     end
-    note(win, L("It never steals, never takes quest items, never opens anything locked or trapped, and never weighs anyone down. Things you drop yourself stay where you left them."))
+    addNote(window, L("It never steals, never takes quest items, never opens anything locked or trapped, and never weighs anyone down. Things you drop yourself stay where you left them."))
 
-    local now = win:AddButton(L("Loot everything nearby now"))
-    local what = win:AddButton(L("What did it pick up?"))
-    what.SameLine = true
-    tip(what, L("See what was picked up, stop something from being picked up, and find out why something wasn't."))
-    what.OnClick = showLog
-    local said = win:AddText("")
-    now.OnClick = function()
-        said.Label = ""
-        ask("Now", {}, function(reply)
-            local why = reply.reason or reply.error
-            if why then
-                said.Label = L(why)
-                said:SetColor("Text", RED)
+    local lootButton = window:AddButton(L("Loot everything nearby now"))
+    local logButton = window:AddButton(L("What did it pick up?"))
+    logButton.SameLine = true
+    addTooltip(logButton, L("See what was picked up, stop something from being picked up, and find out why something wasn't."))
+    logButton.OnClick = showLog
+    local status = window:AddText("")
+    lootButton.OnClick = function()
+        status.Label = ""
+        askServer("Now", {}, function(reply)
+            local reason = reply.reason or reply.error
+            if reason then
+                status.Label = L(reason)
+                status:SetColor("Text", RED)
             else
                 if reply.count == 0 then
-                    said.Label = L("Nothing to pick up nearby.")
+                    status.Label = L("Nothing to pick up nearby.")
                 elseif reply.count == 1 then
-                    said.Label = L("Picking up 1 thing.")
+                    status.Label = L("Picking up 1 thing.")
                 else
-                    said.Label = L("Picking up %d things.", reply.count)
+                    status.Label = L("Picking up %d things.", reply.count)
                 end
-                said:SetColor("Text", GREEN)
+                status:SetColor("Text", GREEN)
             end
         end)
     end
 
-    categories(win)
+    categories(window)
 
-    win:AddSeparatorText(L("Where from"))
+    window:AddSeparatorText(L("Where from"))
     for _, place in ipairs({
         { "ground", L("Things lying on the ground") },
         { "bodies", L("Bodies, once the fight is over") },
         { "chests", L("Chests, barrels and crates") },
     }) do
-        local box = win:AddCheckbox(place[2], opts[place[1]])
-        box.OnChange = function(b)
-            opts[place[1]] = b.Checked
+        local placeBox = window:AddCheckbox(place[2], settings[place[1]])
+        placeBox.OnChange = function(checkbox)
+            settings[place[1]] = checkbox.Checked
             changed()
         end
     end
-    note(win, L("Locked or trapped chests, and anything that belongs to someone, are always left alone. Pick a lock yourself and that chest counts after."))
+    addNote(window, L("Locked or trapped chests, and anything that belongs to someone, are always left alone. Pick a lock yourself and that chest counts after."))
 
-    win:AddSeparatorText(L("Locked chests"))
-    local locked = win:AddCheckbox(L("Make locked chests glow blue, so you know where to pick a lock"), opts.locked)
-    locked:SetColor("Text", BLUE)
-    locked.OnChange = function(box)
-        opts.locked = box.Checked
+    window:AddSeparatorText(L("Locked chests"))
+    local lockedBox = window:AddCheckbox(L("Make locked chests glow blue, so you know where to pick a lock"), settings.locked)
+    lockedBox:SetColor("Text", BLUE)
+    lockedBox.OnChange = function(checkbox)
+        settings.locked = checkbox.Checked
         changed()
         redraw()
     end
-    if opts.locked then
-        local worth = win:AddCheckbox(L("Only if there's something inside you'd take or sparkle"), opts.lockedLoot)
-        worth.OnChange = function(box) opts.lockedLoot = box.Checked; changed() end
+    if settings.locked then
+        local worthBox = window:AddCheckbox(L("Only if there's something inside you'd take or sparkle"), settings.lockedLoot)
+        worthBox.OnChange = function(checkbox) settings.lockedLoot = checkbox.Checked; changed() end
     end
-    note(win, L("Opening them is up to you. Locked chests that belong to someone never glow, picking those is a crime."))
+    addNote(window, L("Opening them is up to you. Locked chests that belong to someone never glow, picking those is a crime."))
 
-    win:AddSeparatorText(L("How far"))
-    local far = win:AddSliderInt("##range", opts.range, Settings.RANGE_MIN, Settings.RANGE_MAX)
-    far.ItemWidth = 260
-    local farText = win:AddText(L("metres (about %d feet)", math.floor(opts.range * 3.28 + 0.5)))
-    farText.SameLine = true
-    far.OnChange = function(slider)
-        opts.range = slider.Value[1]
-        farText.Label = L("metres (about %d feet)", math.floor(opts.range * 3.28 + 0.5))
+    window:AddSeparatorText(L("How far"))
+    local rangeSlider = window:AddSliderInt("##range", settings.range, Settings.RANGE_MIN, Settings.RANGE_MAX)
+    rangeSlider.ItemWidth = 260
+    local rangeText = window:AddText(L("metres (about %d feet)", math.floor(settings.range * 3.28 + 0.5)))
+    rangeText.SameLine = true
+    rangeSlider.OnChange = function(slider)
+        settings.range = slider.Value[1]
+        rangeText.Label = L("metres (about %d feet)", math.floor(settings.range * 3.28 + 0.5))
         changed()
     end
-    note(win, L("Only things this close to one of your characters, that they can see, on the same floor."))
+    addNote(window, L("Only things this close to one of your characters, that they can see, on the same floor."))
 
-    win:AddSeparatorText(L("Who picks things up"))
+    window:AddSeparatorText(L("Who picks things up"))
     local whoRadios = {}
-    for i, w in ipairs({
+    for i, option in ipairs({
         { id = "party", name = L("Everyone in the party"), tip = L("Whoever walks past it takes it, or someone with room if they're carrying too much.") },
         { id = "main", name = L("Only my main character"), tip = L("Companions and hirelings leave loot alone, it all goes to the character you made.") },
         { id = "active", name = L("Only the character I'm controlling"), tip = L("Switch to someone else and they take over.") },
     }) do
-        local radio = win:AddRadioButton(w.name .. "##who" .. w.id, opts.who == w.id)
-        tip(radio, w.tip)
+        local radio = window:AddRadioButton(option.name .. "##who" .. option.id, settings.who == option.id)
+        addTooltip(radio, option.tip)
         radio.OnChange = function()
             for j, other in ipairs(whoRadios) do other.Active = j == i end
-            opts.who = w.id
+            settings.who = option.id
             changed()
         end
         whoRadios[i] = radio
     end
 
-    win:AddSeparatorText(L("Extras"))
-    local quest = win:AddCheckbox(L("Make quest items glow purple"), opts.questGlow)
-    quest.OnChange = function(box) opts.questGlow = box.Checked; changed() end
-    local empty = win:AddCheckbox(L("Add (Empty) to the name of chests with nothing in them"), opts.emptyLabel)
-    empty.OnChange = function(box) opts.emptyLabel = box.Checked; changed() end
-    local pops = win:AddCheckbox(L("Show the usual popup for each thing picked up"), opts.popups)
-    pops.OnChange = function(box) opts.popups = box.Checked; changed() end
-    local wares = win:AddCheckbox(L("Mark junk as wares, so a trader buys it all in one go (when Junk is set to Take)"), opts.junkWares)
-    tip(wares, L("Wares go in the Sell All Wares button when you trade."))
-    wares.OnChange = function(box) opts.junkWares = box.Checked; changed() end
+    window:AddSeparatorText(L("Extras"))
+    local questBox = window:AddCheckbox(L("Make quest items glow purple"), settings.questGlow)
+    questBox.OnChange = function(checkbox) settings.questGlow = checkbox.Checked; changed() end
+    local emptyBox = window:AddCheckbox(L("Add (Empty) to the name of chests with nothing in them"), settings.emptyLabel)
+    emptyBox.OnChange = function(checkbox) settings.emptyLabel = checkbox.Checked; changed() end
+    local popupBox = window:AddCheckbox(L("Show the usual popup for each thing picked up"), settings.popups)
+    popupBox.OnChange = function(checkbox) settings.popups = checkbox.Checked; changed() end
+    local waresBox = window:AddCheckbox(L("Mark junk as wares, so a trader buys it all in one go (when Junk is set to Take)"), settings.junkWares)
+    addTooltip(waresBox, L("Wares go in the Sell All Wares button when you trade."))
+    waresBox.OnChange = function(checkbox) settings.junkWares = checkbox.Checked; changed() end
 
-    win:AddSeparator()
-    local reset = win:AddButton(L("Back to the recommended settings"))
-    tip(reset, L("Your Never list stays as it is."))
-    reset.OnClick = function()
-        local never, welcomed = opts.never, opts.welcomed
-        opts = Settings.defaults()
-        opts.never, opts.welcomed = never, welcomed
-        ask("Set", { settings = opts }, function() redraw() end)
+    window:AddSeparator()
+    local resetButton = window:AddButton(L("Back to the recommended settings"))
+    addTooltip(resetButton, L("Your Never list stays as it is."))
+    resetButton.OnClick = function()
+        local never, welcomed = settings.never, settings.welcomed
+        settings = Settings.defaults()
+        settings.never, settings.welcomed = never, welcomed
+        askServer("Set", { settings = settings }, function() redraw() end)
     end
-    note(win, L("Changes save by themselves. In co-op every player has their own settings, for the characters they control."))
+    addNote(window, L("Changes save by themselves. In co-op every player has their own settings, for the characters they control."))
 end
 
 local WHY = {
@@ -257,141 +257,141 @@ local WHY = {
 }
 
 fillLog = function()
-    if not logWin or not logWin.Open or not opts then return end
-    clear(logWin)
+    if not logWindow or not logWindow.Open or not settings then return end
+    clearChildren(logWindow)
 
-    logWin:AddSeparatorText(L("Picked up lately"))
-    if #log == 0 then
-        note(logWin, L("Nothing yet. Walk past some loot!"))
+    logWindow:AddSeparatorText(L("Picked up lately"))
+    if #pickups == 0 then
+        addNote(logWindow, L("Nothing yet. Walk past some loot!"))
     else
-        note(logWin, L("Newest first. Picked up something you didn't want? Press Never and it won't happen again."))
-        for i = #log, 1, -1 do
-            local entry = log[i]
-            local what = entry.n > 1 and L("%s x%d", entry.name, entry.n) or entry.name
-            local line = L("%s got %s", entry.who, what)
-            if catName[entry.cat] then line = line .. "  (" .. L(catName[entry.cat]) .. ")" end
+        addNote(logWindow, L("Newest first. Picked up something you didn't want? Press Never and it won't happen again."))
+        for i = #pickups, 1, -1 do
+            local entry = pickups[i]
+            local itemText = entry.n > 1 and L("%s x%d", entry.name, entry.n) or entry.name
+            local logLine = L("%s got %s", entry.who, itemText)
+            if catName[entry.cat] then logLine = logLine .. "  (" .. L(catName[entry.cat]) .. ")" end
             if entry.key == "" then
-                logWin:AddText(line)
-            elseif opts.never[entry.key] then
-                note(logWin, line .. "  " .. L("(won't be picked up again)"))
+                logWindow:AddText(logLine)
+            elseif settings.never[entry.key] then
+                addNote(logWindow, logLine .. "  " .. L("(won't be picked up again)"))
             else
-                local btn = logWin:AddButton(L("Never") .. "##never" .. i)
-                tip(btn, L("Never pick up anything called %s again. To stop a whole kind of thing, set its row to Leave instead.", entry.name))
-                btn.OnClick = function()
-                    ask("Never", { key = entry.key, name = entry.name, on = true }, function() Ext.Timer.WaitFor(1, fillLog) end)
+                local button = logWindow:AddButton(L("Never") .. "##never" .. i)
+                addTooltip(button, L("Never pick up anything called %s again. To stop a whole kind of thing, set its row to Leave instead.", entry.name))
+                button.OnClick = function()
+                    askServer("Never", { key = entry.key, name = entry.name, on = true }, function() Ext.Timer.WaitFor(1, fillLog) end)
                 end
-                logWin:AddText(line).SameLine = true
+                logWindow:AddText(logLine).SameLine = true
             end
         end
     end
 
-    logWin:AddSeparatorText(L("Never picked up"))
+    logWindow:AddSeparatorText(L("Never picked up"))
     local keys = {}
-    for k in pairs(opts.never) do keys[#keys + 1] = k end
-    table.sort(keys, function(a, b) return opts.never[a] < opts.never[b] end)
+    for nameKey in pairs(settings.never) do keys[#keys + 1] = nameKey end
+    table.sort(keys, function(first, second) return settings.never[first] < settings.never[second] end)
     if #keys == 0 then
-        note(logWin, L("Empty. Press Never next to something above to add it here."))
+        addNote(logWindow, L("Empty. Press Never next to something above to add it here."))
     else
-        for i, k in ipairs(keys) do
-            local btn = logWin:AddButton(L("Allow again") .. "##allow" .. i)
-            btn.OnClick = function()
-                ask("Never", { key = k, on = false }, function() Ext.Timer.WaitFor(1, fillLog) end)
+        for i, nameKey in ipairs(keys) do
+            local button = logWindow:AddButton(L("Allow again") .. "##allow" .. i)
+            button.OnClick = function()
+                askServer("Never", { key = nameKey, on = false }, function() Ext.Timer.WaitFor(1, fillLog) end)
             end
-            logWin:AddText(opts.never[k]).SameLine = true
+            logWindow:AddText(settings.never[nameKey]).SameLine = true
         end
     end
 
-    logWin:AddSeparatorText(L("Why didn't it pick something up?"))
-    for _, why in ipairs(WHY) do logWin:AddBulletText(L(why)) end
+    logWindow:AddSeparatorText(L("Why didn't it pick something up?"))
+    for _, reason in ipairs(WHY) do logWindow:AddBulletText(L(reason)) end
 end
 
-local function show()
-    if not win then
-        win = newWindow(N("True Auto Loot"))
-        win.Closeable = true
-        local vp = Ext.IMGUI.GetViewportSize()
-        win:SetSize({ math.max(660, vp[1] * 0.36), math.max(700, vp[2] * 0.8) }, "FirstUseEver")
+local function showWindow()
+    if not window then
+        window = newWindow(N("True Auto Loot"))
+        window.Closeable = true
+        local viewport = Ext.IMGUI.GetViewportSize()
+        window:SetSize({ math.max(660, viewport[1] * 0.36), math.max(700, viewport[2] * 0.8) }, "FirstUseEver")
     end
-    win.Open = true
-    win.Visible = true
-    ask("Get", {}, function() render() end)
+    window.Open = true
+    window.Visible = true
+    askServer("Get", {}, function() render() end)
     render()
 end
 
 -- once per player per save, after character creation: what just happened and where the settings are
-local function welcome()
-    if not opts or opts.welcomed or not ready then return end
-    if not welcomeWin then
-        welcomeWin = newWindow(N("True Auto Loot is on"))
-        welcomeWin.Closeable = true
-        welcomeWin.AlwaysAutoResize = true
+local function showWelcome()
+    if not settings or settings.welcomed or not ready then return end
+    if not welcomeWindow then
+        welcomeWindow = newWindow(N("True Auto Loot is on"))
+        welcomeWindow.Closeable = true
+        welcomeWindow.AlwaysAutoResize = true
         for _, line in ipairs({
             { L("From now on gold, potions, scrolls, arrows and other useful things get picked up for you as you walk past them.") },
             { L("It never steals, never takes quest items (those glow purple instead), and never opens anything locked or trapped.") },
             { L("To change what it picks up, cast Auto Loot Settings. It's on your hotbar, and in your spellbook if your hotbar is full."), GOLD },
         }) do
-            local txt = welcomeWin:AddText(line[1])
-            txt.TextWrapPos = 480
-            if line[2] then txt:SetColor("Text", line[2]) end
+            local label = welcomeWindow:AddText(line[1])
+            label.TextWrapPos = 480
+            if line[2] then label:SetColor("Text", line[2]) end
         end
-        local open = welcomeWin:AddButton(L("Show me the settings"))
-        local ok = welcomeWin:AddButton(L("Got it"))
-        ok.SameLine = true
-        local function done()
-            opts.welcomed = true
-            ask("Set", { settings = opts })
-            welcomeWin.Open = false
+        local openButton = welcomeWindow:AddButton(L("Show me the settings"))
+        local okButton = welcomeWindow:AddButton(L("Got it"))
+        okButton.SameLine = true
+        local function dismiss()
+            settings.welcomed = true
+            askServer("Set", { settings = settings })
+            welcomeWindow.Open = false
         end
-        open.OnClick = function() done(); show() end
-        ok.OnClick = done
-        welcomeWin.OnClose = done
+        openButton.OnClick = function() dismiss(); showWindow() end
+        okButton.OnClick = dismiss
+        welcomeWindow.OnClose = dismiss
     end
-    welcomeWin.Open = true
-    welcomeWin.Visible = true
+    welcomeWindow.Open = true
+    welcomeWindow.Visible = true
 end
 
-Net.Open:SetHandler(show)
+Net.Open:SetHandler(showWindow)
 
 -- the server sends the log along each time something gets picked up
-Net.Feed:SetHandler(function(data)
-    log = data.log
+Net.Feed:SetHandler(function(payload)
+    pickups = payload.log
     fillLog()
 end)
 
 -- Escape closes our windows and doesn't also open the game menu
-Ext.Events.KeyInput:Subscribe(function(e)
-    if e.Event ~= "KeyDown" or e.Repeat or tostring(e.Key) ~= "ESCAPE" then return end
+Ext.Events.KeyInput:Subscribe(function(event)
+    if event.Event ~= "KeyDown" or event.Repeat or tostring(event.Key) ~= "ESCAPE" then return end
     -- the log window first, it sits on top
-    local w = logWin and logWin.Open and logWin or win and win.Open and win
-    if w then
-        w.Open = false
-        e:PreventAction()
+    local topWindow = logWindow and logWindow.Open and logWindow or window and window.Open and window
+    if topWindow then
+        topWindow.Open = false
+        event:PreventAction()
     end
 end)
 
 local function checkReady()
-    ask("Get", {}, function(reply)
+    askServer("Get", {}, function(reply)
         ready = reply.ready == true
         -- the server isn't set up yet, or we're still in character creation: look again later
         if reply.error or not ready then
             Ext.Timer.WaitFor(reply.error and 3000 or 10000, checkReady)
             return
         end
-        welcome()
-        if win and win.Open then render() end
+        showWelcome()
+        if window and window.Open then render() end
     end)
 end
 
-Ext.Events.GameStateChanged:Subscribe(function(e)
-    local to = tostring(e.ToState)
-    if to == "Running" then
+Ext.Events.GameStateChanged:Subscribe(function(event)
+    local state = tostring(event.ToState)
+    if state == "Running" then
         -- the server may still be setting up right after the load
         Ext.Timer.WaitFor(2500, checkReady)
-    elseif to == "Menu" or to == "UnloadSession" or to == "LoadSession" then
-        opts, log, ready = nil, {}, false
-        if welcomeWin then welcomeWin.Open = false end
-        if win then win.Open = false end
-        if logWin then logWin.Open = false end
+    elseif state == "Menu" or state == "UnloadSession" or state == "LoadSession" then
+        settings, pickups, ready = nil, {}, false
+        if welcomeWindow then welcomeWindow.Open = false end
+        if window then window.Open = false end
+        if logWindow then logWindow.Open = false end
     end
 end)
 

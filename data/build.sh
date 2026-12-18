@@ -7,6 +7,9 @@ src="$here/../src"
 divine="${DIVINE:-/c/Users/rboon/Tools/Divine/Divine.exe}"
 w() { cygpath -w "$1"; }
 
+# a global nothing sets is nil in game and fails quietly, catch it here
+python -I "$here/../../tools/lua-globals.py" "$src"/Mods/*/ScriptExtender/Lua
+
 # what the quest scripts of the game and installed mods look at: never picked up, glows instead
 goals="$(sh "$here/../../tools/pull_goals.sh")" &&
     python -I "$here/quest_notes.py" "$(w "$goals")" "$(w "$src")" ||

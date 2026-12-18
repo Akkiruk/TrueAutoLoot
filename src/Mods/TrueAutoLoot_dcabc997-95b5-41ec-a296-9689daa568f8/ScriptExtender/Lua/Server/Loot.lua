@@ -34,9 +34,9 @@ local function now()
     return Ext.Utils.MonotonicTime()
 end
 
-local function hasFlag(list, name)
+local function hasFlag(list, flagName)
     for _, flag in pairs(list or {}) do
-        if tostring(flag) == name then return true end
+        if tostring(flag) == flagName then return true end
     end
     return false
 end
@@ -45,178 +45,178 @@ local HIDDEN = { "Invisible", "Invisible2", "OffStage", "ReservedForDialog", "De
     "LevelTransitionPending" }
 
 -- staged by a quest, hidden, switched off by a script, busy in a scene or on its way out
-local function hidden(e)
-    if e.Stealth or e.InteractionDisabled then return true end
-    local srv = e.ServerItem or e.ServerCharacter
-    for _, name in ipairs(HIDDEN) do
-        if hasFlag(srv.Flags, name) then return true end
+local function isHidden(entity)
+    if entity.Stealth or entity.InteractionDisabled then return true end
+    local server = entity.ServerItem or entity.ServerCharacter
+    for _, flagName in ipairs(HIDDEN) do
+        if hasFlag(server.Flags, flagName) then return true end
     end
-    return e.ServerItem ~= nil and hasFlag(e.ServerItem.Flags2, "InAutomatedDialog")
+    return entity.ServerItem ~= nil and hasFlag(entity.ServerItem.Flags2, "InAutomatedDialog")
 end
 
 local avatarOf = {}
 function Loot.refresh()
     Loot.party, avatarOf = {}, {}
     local byUser = {}
-    for _, row in pairs(Osi.DB_Avatars:Get(nil)) do
-        local avatar = uid(row[1])
-        local user = avatar and Osi.GetReservedUserID(avatar)
-        if user and not byUser[user] then byUser[user] = avatar end
+    for _, dbRow in pairs(Osi.DB_Avatars:Get(nil)) do
+        local avatar = uid(dbRow[1])
+        local userId = avatar and Osi.GetReservedUserID(avatar)
+        if userId and not byUser[userId] then byUser[userId] = avatar end
     end
     local members = {}
-    for _, row in pairs(Osi.DB_PartyMembers:Get(nil)) do
-        local c = uid(row[1])
+    for _, dbRow in pairs(Osi.DB_PartyMembers:Get(nil)) do
+        local charGuid = uid(dbRow[1])
         -- guests, pets and summons leave sooner or later and take what they carry with them
-        if c and Osi.IsSummon(c) ~= 1 and Osi.IsPartyFollower(c) ~= 1 and Osi.IsPlayer(c) == 1 then
-            members[#members + 1] = c
+        if charGuid and Osi.IsSummon(charGuid) ~= 1 and Osi.IsPartyFollower(charGuid) ~= 1 and Osi.IsPlayer(charGuid) == 1 then
+            members[#members + 1] = charGuid
         end
     end
     -- someone who joined and was handed a companion has no avatar of their own: that companion
     -- stands in for one
-    for _, c in ipairs(members) do
-        local user = Osi.GetReservedUserID(c)
-        if user and not byUser[user] then byUser[user] = c end
+    for _, member in ipairs(members) do
+        local userId = Osi.GetReservedUserID(member)
+        if userId and not byUser[userId] then byUser[userId] = member end
     end
-    local host = uid(Osi.GetHostCharacter())
-    for _, c in ipairs(members) do
-        Loot.party[c] = true
-        avatarOf[c] = byUser[Osi.GetReservedUserID(c)] or host
+    local hostGuid = uid(Osi.GetHostCharacter())
+    for _, member in ipairs(members) do
+        Loot.party[member] = true
+        avatarOf[member] = byUser[Osi.GetReservedUserID(member)] or hostGuid
     end
     campChests = {}
-    for _, row in pairs(Osi.DB_Camp_UserCampChest:Get(nil, nil)) do
-        local chest = uid(row[2])
-        if chest then campChests[chest] = true end
+    for _, dbRow in pairs(Osi.DB_Camp_UserCampChest:Get(nil, nil)) do
+        local chestGuid = uid(dbRow[2])
+        if chestGuid then campChests[chestGuid] = true end
     end
 end
 
-function Loot.avatar(char)
-    return avatarOf[char] or uid(Osi.GetHostCharacter())
+function Loot.avatar(charGuid)
+    return avatarOf[charGuid] or uid(Osi.GetHostCharacter())
 end
 
 -- the character that a player's settings hang off
-function Loot.avatarOfUser(user)
-    for c, avatar in pairs(avatarOf) do
-        if Osi.GetReservedUserID(c) == user then return avatar end
+function Loot.avatarOfUser(userId)
+    for charGuid, avatar in pairs(avatarOf) do
+        if Osi.GetReservedUserID(charGuid) == userId then return avatar end
     end
 end
 
 -- the others still count as party, they just never pick anything up
-function Loot.looter(c)
-    local avatar = Loot.avatar(c)
+function Loot.looter(charGuid)
+    local avatar = Loot.avatar(charGuid)
     local who = Loot.get(avatar).who
-    if who == "main" then return c == avatar end
+    if who == "main" then return charGuid == avatar end
     if who == "active" then
-        local user = Osi.GetReservedUserID(c)
-        return user ~= nil and uid(Osi.GetCurrentCharacter(user)) == c
+        local userId = Osi.GetReservedUserID(charGuid)
+        return userId ~= nil and uid(Osi.GetCurrentCharacter(userId)) == charGuid
     end
     return true
 end
 
 function Loot.get(avatar)
-    local opts = Loot.settings[avatar]
-    if not opts then
-        opts = Settings.defaults()
-        Loot.settings[avatar] = opts
+    local settings = Loot.settings[avatar]
+    if not settings then
+        settings = Settings.defaults()
+        Loot.settings[avatar] = settings
     end
-    return opts
+    return settings
 end
 
-function Loot.forget(obj)
-    if not obj then
+function Loot.forget(object)
+    if not object then
         skip = {}
         return
     end
-    for _, list in pairs(skip) do list[obj] = nil end
+    for _, list in pairs(skip) do list[object] = nil end
 end
 
-local function ours(char)
-    return char ~= nil and (Loot.party[char] or Osi.IsPartyMember(char, 1) == 1 or Osi.IsPlayer(char) == 1)
+local function isOurs(charGuid)
+    return charGuid ~= nil and (Loot.party[charGuid] or Osi.IsPartyMember(charGuid, 1) == 1 or Osi.IsPlayer(charGuid) == 1)
 end
 
 -- someone owns it, so taking it would be stealing. A dead owner still counts: the game keeps a
 -- dead trader's stock red. Only what's on the dead person's own body is fair game
-local function stealing(obj, body)
-    local owner = uid(Osi.GetOwner(obj))
-    return owner ~= nil and owner ~= body and not ours(owner) and Osi.IsCharacter(owner) == 1
+local function isStealing(targetGuid, bodyGuid)
+    local owner = uid(Osi.GetOwner(targetGuid))
+    return owner ~= nil and owner ~= bodyGuid and not isOurs(owner) and Osi.IsCharacter(owner) == 1
 end
 
 -- a party member held it last: dropped, thrown, stashed in a chest, even before the mod was installed
-local function wasOurs(obj, e)
-    if e.Vars.TrueAutoLoot_Left then return true end
-    if ours(uid(Osi.GetOwner(obj))) then return true end
-    local hist = e.ServerOwneeHistory
-    local last = hist and hist.LatestOwner
-    return last ~= nil and last.Uuid ~= nil and ours(last.Uuid.EntityUuid)
+local function wasOurs(targetGuid, entity)
+    if entity.Vars.TrueAutoLoot_Left then return true end
+    if isOurs(uid(Osi.GetOwner(targetGuid))) then return true end
+    local history = entity.ServerOwneeHistory
+    local lastOwner = history and history.LatestOwner
+    return lastOwner ~= nil and lastOwner.Uuid ~= nil and isOurs(lastOwner.Uuid.EntityUuid)
 end
 
 -- "take", "glow", "quest" (glow, never take) or nil, plus the row of the window it falls under
-local function judge(item, e, opts, body)
-    local srv = e.ServerItem
-    if not srv or not hasFlag(srv.Flags, "CanBePickedUp") or hidden(e) then return nil end
-    if wasOurs(item, e) or stealing(item, body) or Osi.IsTrapArmed(item) == 1 then return nil end
-    local info = Classify.get(item, e)
-    if not info or info.type == "container" then return nil end
-    if hasFlag(srv.Flags, "StoryItem") or Classify.quest(item, info) then
-        return opts.questGlow and "quest" or nil
+local function judgeItem(itemGuid, entity, settings, bodyGuid)
+    local serverItem = entity.ServerItem
+    if not serverItem or not hasFlag(serverItem.Flags, "CanBePickedUp") or isHidden(entity) then return nil end
+    if wasOurs(itemGuid, entity) or isStealing(itemGuid, bodyGuid) or Osi.IsTrapArmed(itemGuid) == 1 then return nil end
+    local itemInfo = Classify.get(itemGuid, entity)
+    if not itemInfo or itemInfo.type == "container" then return nil end
+    if hasFlag(serverItem.Flags, "StoryItem") or Classify.quest(itemGuid, itemInfo) then
+        return settings.questGlow and "quest" or nil
     end
-    local key = Classify.nameKey(e)
-    if key and opts.never[key] then return nil end
-    local cat = Classify.cat(e, info)
-    local mode = cat and opts.cats[cat]
-    if mode == "take" or mode == "glow" then return mode, cat end
+    local nameKey = Classify.nameKey(entity)
+    if nameKey and settings.never[nameKey] then return nil end
+    local category = Classify.cat(entity, itemInfo)
+    local pickMode = category and settings.cats[category]
+    if pickMode == "take" or pickMode == "glow" then return pickMode, category end
 end
 
-local function contents(e)
-    local out = {}
-    if not e.InventoryOwner then return out end
-    for _, inv in pairs(e.InventoryOwner.Inventories) do
+local function listContents(entity)
+    local items = {}
+    if not entity.InventoryOwner then return items end
+    for _, inventory in pairs(entity.InventoryOwner.Inventories) do
         -- a game list, next() doesn't work on those
-        for _, slot in pairs(inv.InventoryContainer and inv.InventoryContainer.Items or {}) do
-            local itemEnt = slot.Item
-            local id = itemEnt and itemEnt.Uuid and itemEnt.Uuid.EntityUuid
-            if id then out[#out + 1] = { id = id, e = itemEnt } end
+        for _, invSlot in pairs(inventory.InventoryContainer and inventory.InventoryContainer.Items or {}) do
+            local itemEntity = invSlot.Item
+            local itemGuid = itemEntity and itemEntity.Uuid and itemEntity.Uuid.EntityUuid
+            if itemGuid then items[#items + 1] = { id = itemGuid, e = itemEntity } end
         end
     end
-    return out
+    return items
 end
 
 -- the game only lists the chests of players who are connected, and only once the camp is set up
 -- after a load. Every player chest has this template name, so it covers an offline friend's chest
 -- and the first seconds after loading into camp
-local function campChest(box)
-    return campChests[box] or (Osi.GetTemplate(box) or ""):find("^CONT_PlayerCampChest") ~= nil
+local function isCampChest(chestGuid)
+    return campChests[chestGuid] or (Osi.GetTemplate(chestGuid) or ""):find("^CONT_PlayerCampChest") ~= nil
 end
 
-local function openable(box, e)
-    return not campChest(box) and Osi.IsLocked(box) ~= 1 and Osi.IsTrapArmed(box) ~= 1
-        and not stealing(box) and not wasOurs(box, e) and not hidden(e)
+local function openable(chestGuid, entity)
+    return not isCampChest(chestGuid) and Osi.IsLocked(chestGuid) ~= 1 and Osi.IsTrapArmed(chestGuid) ~= 1
+        and not isStealing(chestGuid) and not wasOurs(chestGuid, entity) and not isHidden(entity)
 end
 
-local function ownedBody(c)
-    return #Osi.DB_OwnedCorpse:Get(c, nil) > 0
+local function ownedBody(bodyGuid)
+    return #Osi.DB_OwnedCorpse:Get(bodyGuid, nil) > 0
 end
 
-local function lootableBody(c, e)
-    if Osi.IsDead(c) ~= 1 or ours(c) or Osi.IsSummon(c) == 1 or hidden(e) then return false end
+local function lootableBody(bodyGuid, entity)
+    if Osi.IsDead(bodyGuid) ~= 1 or isOurs(bodyGuid) or Osi.IsSummon(bodyGuid) == 1 or isHidden(entity) then return false end
     -- bodies the game treats as someone's (guards, townsfolk): looting them is a crime
-    if ownedBody(c) then return false end
+    if ownedBody(bodyGuid) then return false end
     -- the game's own switch: off on the living and on bodies that vanish
-    return e.CanBeLooted ~= nil and e.CanBeLooted.Flags ~= 0
+    return entity.CanBeLooted ~= nil and entity.CanBeLooted.Flags ~= 0
 end
 
 -- a body, chest or bag; a pouch inside a chest counts, the pouch itself stays
-local function sweep(e, opts, found, depth, body)
-    for _, it in ipairs(contents(e)) do
-        if Osi.IsContainer(it.id) == 1 then
-            if depth < 2 and openable(it.id, it.e) and not QUEST_ITEMS[it.id] then
-                sweep(it.e, opts, found, depth + 1, body)
+local function sweepInside(entity, settings, found, depth, bodyGuid)
+    for _, entry in ipairs(listContents(entity)) do
+        if Osi.IsContainer(entry.id) == 1 then
+            if depth < 2 and openable(entry.id, entry.e) and not QUEST_ITEMS[entry.id] then
+                sweepInside(entry.e, settings, found, depth + 1, bodyGuid)
             end
         else
-            local mode, cat = judge(it.id, it.e, opts, body)
-            if mode == "take" then
-                found.take[#found.take + 1] = { id = it.id, cat = cat }
-            elseif mode == "quest" or (mode and not found.glow) then
-                found.glow = mode
+            local pickMode, category = judgeItem(entry.id, entry.e, settings, bodyGuid)
+            if pickMode == "take" then
+                found.take[#found.take + 1] = { id = entry.id, cat = category }
+            elseif pickMode == "quest" or (pickMode and not found.glow) then
+                found.glow = pickMode
             end
         end
     end
@@ -224,243 +224,243 @@ end
 
 -- players who want "(Empty)" on chest names
 local function labelUsers()
-    local out = {}
-    for c in pairs(Loot.party) do
-        local avatar = Loot.avatar(c)
-        local user = Osi.GetReservedUserID(avatar)
-        if user and Loot.get(avatar).emptyLabel then out[user] = true end
+    local users = {}
+    for member in pairs(Loot.party) do
+        local avatar = Loot.avatar(member)
+        local userId = Osi.GetReservedUserID(avatar)
+        if userId and Loot.get(avatar).emptyLabel then users[userId] = true end
     end
-    return out
+    return users
 end
 
 -- only once the game rolled what's in it, an unrolled chest reads empty too
-function Loot.checkEmpty(box, e)
-    e = e or Ext.Entity.Get(box)
-    if not e or not e.ServerItem or Osi.IsContainer(box) ~= 1 or Osi.GetInventoryOwner(box) then return end
-    local empty = e.HasGeneratedTreasure ~= nil and #contents(e) == 0 and not campChest(box) and not hidden(e)
-    if (emptyNow[box] or false) == empty then return end
-    emptyNow[box] = empty or nil
-    local msg = empty and { on = { box } } or { off = { box } }
-    for user in pairs(labelUsers()) do Net.Empty:SendToClient(msg, user) end
+function Loot.checkEmpty(chestGuid, entity)
+    entity = entity or Ext.Entity.Get(chestGuid)
+    if not entity or not entity.ServerItem or Osi.IsContainer(chestGuid) ~= 1 or Osi.GetInventoryOwner(chestGuid) then return end
+    local empty = entity.HasGeneratedTreasure ~= nil and #listContents(entity) == 0 and not isCampChest(chestGuid) and not isHidden(entity)
+    if (emptyNow[chestGuid] or false) == empty then return end
+    emptyNow[chestGuid] = empty or nil
+    local message = empty and { on = { chestGuid } } or { off = { chestGuid } }
+    for userId in pairs(labelUsers()) do Net.Empty:SendToClient(message, userId) end
 end
 
 -- after a load or when the setting changes
-function Loot.sendEmpty(user, on)
-    local list = {}
-    if on then
-        for box in pairs(emptyNow) do list[#list + 1] = box end
+function Loot.sendEmpty(userId, enabled)
+    local chestList = {}
+    if enabled then
+        for chestGuid in pairs(emptyNow) do chestList[#chestList + 1] = chestGuid end
     end
-    Net.Empty:SendToClient({ reset = true, on = list }, user)
+    Net.Empty:SendToClient({ reset = true, on = chestList }, userId)
 end
 
 local KIND = { glow = GLOW.loot, quest = GLOW.quest, locked = GLOW.locked }
 
-local function glow(obj, kind, avatar)
-    if handLooted[obj] then return end
-    local status = KIND[kind]
-    local cur = glowing[obj]
+local function setGlow(targetGuid, glowKind, avatar)
+    if handLooted[targetGuid] then return end
+    local status = KIND[glowKind]
+    local current = glowing[targetGuid]
     -- in co-op a quest glow wins, otherwise whoever lit it first keeps it
-    if cur and cur.avatar ~= avatar and (cur.kind == "quest" or kind ~= "quest") then return end
+    if current and current.avatar ~= avatar and (current.kind == "quest" or glowKind ~= "quest") then return end
     for _, other in pairs(KIND) do
-        if other ~= status and Osi.HasActiveStatus(obj, other) == 1 then Osi.RemoveStatus(obj, other) end
+        if other ~= status and Osi.HasActiveStatus(targetGuid, other) == 1 then Osi.RemoveStatus(targetGuid, other) end
     end
-    local t = now()
-    if not cur or cur.till - t < GLOW_MS / 2 or Osi.HasActiveStatus(obj, status) ~= 1 then
-        Osi.ApplyStatus(obj, status, GLOW_MS / 1000, 1)
-        glowing[obj] = { till = t + GLOW_MS, avatar = avatar, kind = kind }
+    local timeNow = now()
+    if not current or current.till - timeNow < GLOW_MS / 2 or Osi.HasActiveStatus(targetGuid, status) ~= 1 then
+        Osi.ApplyStatus(targetGuid, status, GLOW_MS / 1000, 1)
+        glowing[targetGuid] = { till = timeNow + GLOW_MS, avatar = avatar, kind = glowKind }
     end
 end
 
-function Loot.unglow(obj, avatar)
-    local cur = obj and glowing[obj]
-    if not cur or (avatar and cur.avatar ~= avatar) then return end
-    glowing[obj] = nil
+function Loot.unglow(targetGuid, avatar)
+    local current = targetGuid and glowing[targetGuid]
+    if not current or (avatar and current.avatar ~= avatar) then return end
+    glowing[targetGuid] = nil
     for _, status in pairs(KIND) do
-        if Osi.HasActiveStatus(obj, status) == 1 then Osi.RemoveStatus(obj, status) end
+        if Osi.HasActiveStatus(targetGuid, status) == 1 then Osi.RemoveStatus(targetGuid, status) end
     end
 end
 
 -- a locked chest the player could pick. Not someone else's (that's breaking in), and a trapped
 -- one glows the same as any other so the glow never gives a trap away
-local function pickable(obj, e, opts)
+local function pickable(chestGuid, entity, settings)
     -- some are locked by a script, with no lock you can pick
-    if not e.Lock or campChest(obj) or stealing(obj) or wasOurs(obj, e) or hidden(e) then return false end
-    if not opts.lockedLoot then return true end
+    if not entity.Lock or isCampChest(chestGuid) or isStealing(chestGuid) or wasOurs(chestGuid, entity) or isHidden(entity) then return false end
+    if not settings.lockedLoot then return true end
     local inside = { take = {} }
-    sweep(e, opts, inside, 0)
+    sweepInside(entity, settings, inside, 0)
     return #inside.take > 0 or inside.glow ~= nil
 end
 
-local function visit(obj, e, opts, found)
-    if e.ServerItem then
-        if Osi.GetInventoryOwner(obj) then return end
-        if opts.locked and Osi.IsContainer(obj) == 1 and Osi.IsLocked(obj) == 1 then
-            if QUEST_ITEMS[obj] and opts.questGlow then
+local function visitObject(targetGuid, entity, settings, found)
+    if entity.ServerItem then
+        if Osi.GetInventoryOwner(targetGuid) then return end
+        if settings.locked and Osi.IsContainer(targetGuid) == 1 and Osi.IsLocked(targetGuid) == 1 then
+            if QUEST_ITEMS[targetGuid] and settings.questGlow then
                 found.glow = "quest"
-            elseif pickable(obj, e, opts) then
+            elseif pickable(targetGuid, entity, settings) then
                 found.glow = "locked"
             end
             return
         end
-        if Osi.IsContainer(obj) == 1 then
-            if not opts.chests or not openable(obj, e) then return end
+        if Osi.IsContainer(targetGuid) == 1 then
+            if not settings.chests or not openable(targetGuid, entity) then return end
             -- a chest the story watches being opened: leave it for the player
-            if QUEST_ITEMS[obj] then
-                if opts.questGlow then found.glow = "quest" end
+            if QUEST_ITEMS[targetGuid] then
+                if settings.questGlow then found.glow = "quest" end
                 return
             end
-            sweep(e, opts, found, 0)
-        elseif opts.ground then
-            local mode, cat = judge(obj, e, opts)
-            if mode == "take" then
-                found.take[#found.take + 1] = { id = obj, cat = cat }
-            elseif mode then
-                found.glow = mode
+            sweepInside(entity, settings, found, 0)
+        elseif settings.ground then
+            local pickMode, category = judgeItem(targetGuid, entity, settings)
+            if pickMode == "take" then
+                found.take[#found.take + 1] = { id = targetGuid, cat = category }
+            elseif pickMode then
+                found.glow = pickMode
             end
         end
-    elseif e.ServerCharacter and opts.bodies and lootableBody(obj, e) then
+    elseif entity.ServerCharacter and settings.bodies and lootableBody(targetGuid, entity) then
         -- looting this one starts a scene
-        if SCRIPT_BODIES[obj] then
-            if opts.questGlow then found.glow = "quest" end
+        if SCRIPT_BODIES[targetGuid] then
+            if settings.questGlow then found.glow = "quest" end
             return
         end
-        sweep(e, opts, found, 0, obj)
+        sweepInside(entity, settings, found, 0, targetGuid)
     end
 end
 
 -- close enough and in plain sight, like for a person standing there
-local function reachable(char, obj, x, y, z)
-    local ox, oy, oz = Osi.GetPosition(obj)
-    if not ox then return false end
-    local dy = math.abs(oy - y)
-    if dy > MAX_HEIGHT then return false end
-    if (ox - x) ^ 2 + (oz - z) ^ 2 <= CLOSE * CLOSE and dy <= CLOSE_HEIGHT then return true end
-    return Osi.HasLineOfSight(char, obj) == 1
+local function reachable(charGuid, targetGuid, x, y, z)
+    local targetX, targetY, targetZ = Osi.GetPosition(targetGuid)
+    if not targetX then return false end
+    local heightDiff = math.abs(targetY - y)
+    if heightDiff > MAX_HEIGHT then return false end
+    if (targetX - x) ^ 2 + (targetZ - z) ^ 2 <= CLOSE * CLOSE and heightDiff <= CLOSE_HEIGHT then return true end
+    return Osi.HasLineOfSight(charGuid, targetGuid) == 1
 end
 
-local function scan(char, opts, manual)
-    local x, y, z = Osi.GetPosition(char)
+local function scanAround(charGuid, settings, manual)
+    local x, y, z = Osi.GetPosition(charGuid)
     if not x then return 0 end
-    local t = now()
-    lastScan[char] = { x, z, t }
-    local avatar = Loot.avatar(char)
-    local mine = skip[avatar] or {}
-    skip[avatar] = mine
-    local n = 0
-    for _, e in ipairs(Ext.Entity.GetEntitiesAroundPosition({ x, y, z }, opts.range, true, true)) do
-        local obj = e.Uuid and e.Uuid.EntityUuid
+    local timeNow = now()
+    lastScan[charGuid] = { x, z, timeNow }
+    local avatar = Loot.avatar(charGuid)
+    local skipped = skip[avatar] or {}
+    skip[avatar] = skipped
+    local count = 0
+    for _, entity in ipairs(Ext.Entity.GetEntitiesAroundPosition({ x, y, z }, settings.range, true, true)) do
+        local targetGuid = entity.Uuid and entity.Uuid.EntityUuid
         -- only items and bodies are worth the sight check, the rest is skipped straight away
-        local worth = e.ServerItem or (e.ServerCharacter and e.Death)
-        if obj and worth and (manual or (mine[obj] or 0) <= t) and not Loot.party[obj]
-            and reachable(char, obj, x, y, z) then
-            Loot.checkEmpty(obj, e)
+        local worth = entity.ServerItem or (entity.ServerCharacter and entity.Death)
+        if targetGuid and worth and (manual or (skipped[targetGuid] or 0) <= timeNow) and not Loot.party[targetGuid]
+            and reachable(charGuid, targetGuid, x, y, z) then
+            Loot.checkEmpty(targetGuid, entity)
             local found = { take = {} }
-            visit(obj, e, opts, found)
-            local taking = (opts.auto or manual) and #found.take > 0
+            visitObject(targetGuid, entity, settings, found)
+            local taking = (settings.auto or manual) and #found.take > 0
             if taking then
-                for _, it in ipairs(found.take) do
-                    if not queued[it.id] then
-                        queued[it.id] = true
-                        queue[#queue + 1] = { item = it.id, cat = it.cat, char = char, from = obj }
-                        n = n + 1
+                for _, entry in ipairs(found.take) do
+                    if not queued[entry.id] then
+                        queued[entry.id] = true
+                        queue[#queue + 1] = { item = entry.id, cat = entry.cat, char = charGuid, from = targetGuid }
+                        count = count + 1
                     end
                 end
             end
             -- a chest with both: take what's wanted, then it can sparkle for the rest
             if found.glow and (found.glow == "quest" or not taking) then
-                glow(obj, found.glow, avatar)
+                setGlow(targetGuid, found.glow, avatar)
             else
-                Loot.unglow(obj, avatar)
+                Loot.unglow(targetGuid, avatar)
             end
-            mine[obj] = t + (taking and RECHECK_TOOK or (found.glow and GLOW_MS / 2 or RECHECK_EMPTY))
+            skipped[targetGuid] = timeNow + (taking and RECHECK_TOOK or (found.glow and GLOW_MS / 2 or RECHECK_EMPTY))
         end
     end
-    return n
+    return count
 end
 
 local pending = {} -- char -> weight already sent their way this tick
 
-local function room(char)
-    local e = Ext.Entity.Get(char)
-    local carried = e and e.InventoryWeight and e.InventoryWeight.Weight
-    local limit = e and e.EncumbranceStats and e.EncumbranceStats.UnencumberedWeight
+local function roomLeft(charGuid)
+    local entity = Ext.Entity.Get(charGuid)
+    local carried = entity and entity.InventoryWeight and entity.InventoryWeight.Weight
+    local limit = entity and entity.EncumbranceStats and entity.EncumbranceStats.UnencumberedWeight
     if not carried or not limit then return 0 end
-    return limit * HEADROOM - carried - (pending[char] or 0)
+    return limit * HEADROOM - carried - (pending[charGuid] or 0)
 end
 
 -- the one who walked past gets it, unless that would slow them down
-local function receiver(char, weight)
-    if room(char) >= weight then return char end
-    local best, bestRoom
-    for c in pairs(Loot.party) do
-        if c ~= char and Loot.avatar(c) == Loot.avatar(char) and Loot.looter(c) and not Loot.blocked(c) then
-            local r = room(c)
-            if r >= weight and (not bestRoom or r > bestRoom) then best, bestRoom = c, r end
+local function pickReceiver(charGuid, weight)
+    if roomLeft(charGuid) >= weight then return charGuid end
+    local bestChar, bestRoom
+    for member in pairs(Loot.party) do
+        if member ~= charGuid and Loot.avatar(member) == Loot.avatar(charGuid) and Loot.looter(member) and not Loot.blocked(member) then
+            local space = roomLeft(member)
+            if space >= weight and (not bestRoom or space > bestRoom) then bestChar, bestRoom = member, space end
         end
     end
-    return best
+    return bestChar
 end
 
 local fresh = {} -- avatars whose log changed since it was last sent
 
-local function note(avatar, entry)
+local function logPickup(avatar, entry)
     fresh[avatar] = true
-    local log = Loot.logs[avatar] or {}
-    Loot.logs[avatar] = log
-    local last = log[#log]
-    if last and last.key == entry.key and last.name == entry.name and last.who == entry.who and now() - last.t < 30000 then
-        last.n = last.n + entry.n
-        last.t = now()
+    local entries = Loot.logs[avatar] or {}
+    Loot.logs[avatar] = entries
+    local lastEntry = entries[#entries]
+    if lastEntry and lastEntry.key == entry.key and lastEntry.name == entry.name and lastEntry.who == entry.who and now() - lastEntry.t < 30000 then
+        lastEntry.n = lastEntry.n + entry.n
+        lastEntry.t = now()
         return
     end
     entry.t = now()
-    log[#log + 1] = entry
-    if #log > 40 then table.remove(log, 1) end
+    entries[#entries + 1] = entry
+    if #entries > 40 then table.remove(entries, 1) end
 end
 
-local function top(obj)
-    local cur = obj
+local function topHolder(object)
+    local holder = object
     for _ = 1, 6 do
-        local up = uid(Osi.GetInventoryOwner(cur))
-        if not up then break end
-        cur = up
+        local owner = uid(Osi.GetInventoryOwner(holder))
+        if not owner then break end
+        holder = owner
     end
-    return cur
+    return holder
 end
-Loot.top = top
+Loot.top = topHolder
 
 -- a queued job can be a fight or a few seconds old: is where it came from still fine?
-local function stillFine(job, opts)
-    local from = job.from
-    local e = Ext.Entity.Get(from)
-    if not e then return false end
+local function stillFine(job, settings)
+    local source = job.from
+    local entity = Ext.Entity.Get(source)
+    if not entity then return false end
     local x, y, z = Osi.GetPosition(job.char)
-    if not x or not reachable(job.char, from, x, y, z) then return false end
-    if from == job.item then return true end
-    if e.ServerCharacter then return lootableBody(from, e) and not SCRIPT_BODIES[from] end
-    return openable(from, e) and not QUEST_ITEMS[from]
+    if not x or not reachable(job.char, source, x, y, z) then return false end
+    if source == job.item then return true end
+    if entity.ServerCharacter then return lootableBody(source, entity) and not SCRIPT_BODIES[source] end
+    return openable(source, entity) and not QUEST_ITEMS[source]
 end
 
 local tooHeavy = {}
 
-local function give(job)
-    local item = job.item
-    queued[item] = nil
-    local e = Ext.Entity.Get(item)
-    if not e or not e.ServerItem then return end
+local function giveItem(job)
+    local itemGuid = job.item
+    queued[itemGuid] = nil
+    local entity = Ext.Entity.Get(itemGuid)
+    if not entity or not entity.ServerItem then return end
     -- it may have moved since it was found, into someone's bag for instance
-    local holder = top(item)
-    if ours(holder) then return end
-    if holder ~= item and holder ~= top(job.from) then return end
+    local holder = topHolder(itemGuid)
+    if isOurs(holder) then return end
+    if holder ~= itemGuid and holder ~= topHolder(job.from) then return end
     local avatar = Loot.avatar(job.char)
-    local opts = Loot.get(avatar)
-    if not stillFine(job, opts) then return end
-    local body = Osi.IsCharacter(job.from) == 1 and job.from or nil
-    if judge(item, e, opts, body) ~= "take" then return end
-    local amount = math.max(Osi.GetStackAmount(item) or 1, 1)
-    local weight = (e.Data and tonumber(e.Data.Weight) or 0) * amount
-    local to = receiver(job.char, weight)
-    if not to then
+    local settings = Loot.get(avatar)
+    if not stillFine(job, settings) then return end
+    local bodyGuid = Osi.IsCharacter(job.from) == 1 and job.from or nil
+    if judgeItem(itemGuid, entity, settings, bodyGuid) ~= "take" then return end
+    local amount = math.max(Osi.GetStackAmount(itemGuid) or 1, 1)
+    local weight = (entity.Data and tonumber(entity.Data.Weight) or 0) * amount
+    local taker = pickReceiver(job.char, weight)
+    if not taker then
         -- don't keep coming back for it every few seconds
         if skip[avatar] then skip[avatar][job.from] = now() + RECHECK_EMPTY end
         if (tooHeavy[avatar] or 0) + 60000 < now() then
@@ -469,44 +469,44 @@ local function give(job)
         end
         return
     end
-    local name, key = Classify.name(item), Classify.nameKey(e)
-    moving[item] = now()
-    Osi.ToInventory(item, to, amount, opts.popups and 1 or 0, 0)
-    pending[to] = (pending[to] or 0) + weight
-    note(avatar, { name = name, key = key or "", n = amount, who = Classify.name(to), cat = job.cat })
-    if job.cat == "junk" and opts.junkWares then
+    local itemName, nameKey = Classify.name(itemGuid), Classify.nameKey(entity)
+    moving[itemGuid] = now()
+    Osi.ToInventory(itemGuid, taker, amount, settings.popups and 1 or 0, 0)
+    pending[taker] = (pending[taker] or 0) + weight
+    logPickup(avatar, { name = itemName, key = nameKey or "", n = amount, who = Classify.name(taker), cat = job.cat })
+    if job.cat == "junk" and settings.junkWares then
         -- the move itself clears the wares mark, so it goes on once it has landed
         Ext.Timer.WaitFor(300, function()
-            local landed = Ext.Entity.Get(item)
+            local landed = Ext.Entity.Get(itemGuid)
             if landed and landed.ServerItem then landed.ServerItem.DontAddToHotbar = true end
         end)
     end
     Loot.unglow(job.from, avatar)
 end
 
-function Loot.removed(obj, holder)
-    local src = top(holder)
-    if not Loot.party[src] then cameFrom[obj] = src end
+function Loot.removed(itemGuid, holder)
+    local source = topHolder(holder)
+    if not Loot.party[source] then cameFrom[itemGuid] = source end
 end
 
 -- someone took it out by hand, so they've had a look inside already
-function Loot.landed(obj)
-    local src = cameFrom[obj]
-    cameFrom[obj] = nil
-    local ours = moving[obj] and now() - moving[obj] < 3000
-    moving[obj] = nil
-    if not src or ours then return end
-    handLooted[src] = true
-    Loot.unglow(src)
+function Loot.landed(itemGuid)
+    local source = cameFrom[itemGuid]
+    cameFrom[itemGuid] = nil
+    local movedByUs = moving[itemGuid] and now() - moving[itemGuid] < 3000
+    moving[itemGuid] = nil
+    if not source or movedByUs then return end
+    handLooted[source] = true
+    Loot.unglow(source)
 end
 
 local BUSY = { "InDialog", "IsTrading", "StoryControlled", "ReservedForDialog", "OffStage", "Floating" }
 
-local function hasBusyFlag(char)
-    local e = Ext.Entity.Get(char)
-    if not e or not e.ServerCharacter then return true end
-    for _, name in ipairs(BUSY) do
-        if hasFlag(e.ServerCharacter.Flags, name) then return true end
+local function hasBusyFlag(charGuid)
+    local entity = Ext.Entity.Get(charGuid)
+    if not entity or not entity.ServerCharacter then return true end
+    for _, flagName in ipairs(BUSY) do
+        if hasFlag(entity.ServerCharacter.Flags, flagName) then return true end
     end
     return false
 end
@@ -515,46 +515,46 @@ end
 -- would. Other players in co-op carry on
 local occupiedAt, occupied = 0, {}
 local function occupiedFor(avatar)
-    local t = now()
-    if t - occupiedAt > 500 then
-        occupiedAt, occupied = t, {}
-        for c in pairs(Loot.party) do
-            local why = Osi.IsInCombat(c) == 1 and "fight" or (hasBusyFlag(c) and Osi.IsDead(c) ~= 1 and "busy")
-            if why then
-                local a = Loot.avatar(c)
-                if occupied[a] ~= "fight" then occupied[a] = why end
+    local timeNow = now()
+    if timeNow - occupiedAt > 500 then
+        occupiedAt, occupied = timeNow, {}
+        for member in pairs(Loot.party) do
+            local reason = Osi.IsInCombat(member) == 1 and "fight" or (hasBusyFlag(member) and Osi.IsDead(member) ~= 1 and "busy")
+            if reason then
+                local memberAvatar = Loot.avatar(member)
+                if occupied[memberAvatar] ~= "fight" then occupied[memberAvatar] = reason end
             end
         end
     end
     return occupied[avatar]
 end
 
-function Loot.blocked(char)
-    if Osi.IsDead(char) == 1 or (busy[char] or 0) > now() then return true end
-    return hasBusyFlag(char) or occupiedFor(Loot.avatar(char)) ~= nil
+function Loot.blocked(charGuid)
+    if Osi.IsDead(charGuid) == 1 or (busy[charGuid] or 0) > now() then return true end
+    return hasBusyFlag(charGuid) or occupiedFor(Loot.avatar(charGuid)) ~= nil
 end
 
-function Loot.wait(char, ms)
-    busy[char] = math.max(busy[char] or 0, now() + ms)
+function Loot.wait(charGuid, delay)
+    busy[charGuid] = math.max(busy[charGuid] or 0, now() + delay)
 end
 
 local partyAt = 0
 
 -- runs every 0.7s. With auto pickup off it still looks around, for the glows
 function Loot.tick()
-    local t = now()
+    local timeNow = now()
     -- the party list fills in a moment after the level starts, and summons come and go
-    if t - partyAt > 5000 then
-        partyAt = t
+    if timeNow - partyAt > 5000 then
+        partyAt = timeNow
         Loot.refresh()
     end
-    for c in pairs(Loot.party) do
-        if Loot.looter(c) and not Loot.blocked(c) then
-            local last = lastScan[c]
-            local x, _, z = Osi.GetPosition(c)
-            local moved = not last or not x or (x - last[1]) ^ 2 + (z - last[2]) ^ 2 > 2.25
-            if not last or (moved and t - last[3] > SCAN_EVERY) or t - last[3] > 4000 then
-                scan(c, Loot.get(Loot.avatar(c)), false)
+    for member in pairs(Loot.party) do
+        if Loot.looter(member) and not Loot.blocked(member) then
+            local lastSeen = lastScan[member]
+            local x, _, z = Osi.GetPosition(member)
+            local moved = not lastSeen or not x or (x - lastSeen[1]) ^ 2 + (z - lastSeen[2]) ^ 2 > 2.25
+            if not lastSeen or (moved and timeNow - lastSeen[3] > SCAN_EVERY) or timeNow - lastSeen[3] > 4000 then
+                scanAround(member, Loot.get(Loot.avatar(member)), false)
             end
         end
     end
@@ -565,32 +565,32 @@ function Loot.tick()
         if Loot.blocked(job.char) then
             queued[job.item] = nil
         else
-            give(job)
+            giveItem(job)
         end
         done = done + 1
     end
-    local sent = fresh
+    local changed = fresh
     fresh = {}
-    for avatar in pairs(sent) do Loot.sendLog(avatar) end
-    for obj, g in pairs(glowing) do
-        if g.till < t then glowing[obj] = nil end
+    for avatar in pairs(changed) do Loot.sendLog(avatar) end
+    for targetGuid, glowInfo in pairs(glowing) do
+        if glowInfo.till < timeNow then glowing[targetGuid] = nil end
     end
 end
 
 -- "Loot Everything Nearby": that player's characters, right now, even with auto off.
 -- Returns how many things, or nil and why not ("fight" or "busy")
 function Loot.now(avatar)
-    local why = occupiedFor(avatar)
-    if why then return nil, why end
-    local n, anyone = 0, false
-    for c in pairs(Loot.party) do
-        if Loot.avatar(c) == avatar and Loot.looter(c) and not Loot.blocked(c) then
+    local reason = occupiedFor(avatar)
+    if reason then return nil, reason end
+    local count, anyone = 0, false
+    for member in pairs(Loot.party) do
+        if Loot.avatar(member) == avatar and Loot.looter(member) and not Loot.blocked(member) then
             anyone = true
-            n = n + scan(c, Loot.get(avatar), true)
+            count = count + scanAround(member, Loot.get(avatar), true)
         end
     end
     if not anyone then return nil, "busy" end
-    return n
+    return count
 end
 
 function Loot.clear()

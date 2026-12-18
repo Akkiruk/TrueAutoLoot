@@ -12,10 +12,10 @@ for _, name in ipairs({ "Get", "Set", "Now", "Never", "Log", "Feed", "Open", "La
 end
 Lang.hello(Net.Lang)
 
-function uid(s)
-    if type(s) ~= "string" or #s < 36 then return nil end
-    local g = s:sub(-36)
-    if g ~= "00000000-0000-0000-0000-000000000000" then return g end
+function uid(text)
+    if type(text) ~= "string" or #text < 36 then return nil end
+    local guid = text:sub(-36)
+    if guid ~= "00000000-0000-0000-0000-000000000000" then return guid end
 end
 
 SPELLS = { settings = "TrueAutoLoot_Settings", now = "TrueAutoLoot_LootNow" }
