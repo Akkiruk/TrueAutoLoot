@@ -18,6 +18,7 @@ local handLooted = {} -- body or chest a player took something out of themselves
 local cameFrom = {}   -- item -> the body or chest it just left
 local moving = {}     -- item -> when we moved it ourselves
 local emptyNow = {}   -- chest -> true while nothing's in it
+local leftHeavy = {}  -- avatar -> object -> the items in it nobody could carry
 
 local GLOW_MS = 12000 -- refreshed while someone is near, runs out by itself after
 local RECHECK_EMPTY = 20000
@@ -282,6 +283,13 @@ function Loot.unglow(targetGuid, avatar)
     end
 end
 
+-- early enough to light it again before it runs out
+local function glowRecheck(targetGuid, avatar)
+    local current = glowing[targetGuid]
+    if current and current.avatar == avatar then return current.till - GLOW_MS / 2 end
+    return now() + GLOW_MS / 2
+end
+
 -- a locked chest the player could pick. Not someone else's (that's breaking in), and a trapped
 -- one glows the same as any other so the glow never gives a trap away
 local function pickable(chestGuid, entity, settings)
@@ -348,6 +356,8 @@ local function scanAround(charGuid, settings, manual)
     local avatar = Loot.avatar(charGuid)
     local skipped = skip[avatar] or {}
     skip[avatar] = skipped
+    local heavyAt = leftHeavy[avatar] or {}
+    leftHeavy[avatar] = heavyAt
     local count = 0
     for _, entity in ipairs(Ext.Entity.GetEntitiesAroundPosition({ x, y, z }, settings.range, true, true)) do
         local targetGuid = entity.Uuid and entity.Uuid.EntityUuid
@@ -368,13 +378,27 @@ local function scanAround(charGuid, settings, manual)
                     end
                 end
             end
+            local stillHeavy
+            for _, entry in ipairs(heavyAt[targetGuid] and found.take or {}) do
+                if heavyAt[targetGuid][entry.id] then
+                    stillHeavy = stillHeavy or {}
+                    stillHeavy[entry.id] = true
+                end
+            end
+            heavyAt[targetGuid] = stillHeavy
             -- a chest with both: take what's wanted, then it can sparkle for the rest
             if found.glow and (found.glow == "quest" or not taking) then
                 setGlow(targetGuid, found.glow, avatar)
+            elseif stillHeavy then
+                setGlow(targetGuid, "glow", avatar)
             else
                 Loot.unglow(targetGuid, avatar)
             end
-            skipped[targetGuid] = timeNow + (taking and RECHECK_TOOK or (found.glow and GLOW_MS / 2 or RECHECK_EMPTY))
+            if stillHeavy then
+                skipped[targetGuid] = glowRecheck(targetGuid, avatar)
+            else
+                skipped[targetGuid] = timeNow + (taking and RECHECK_TOOK or (found.glow and GLOW_MS / 2 or RECHECK_EMPTY))
+            end
         end
     end
     return count
@@ -468,10 +492,13 @@ local function giveItem(job)
     local weight = (entity.Data and tonumber(entity.Data.Weight) or 0) * amount
     local taker = pickReceiver(job.char, weight, HEADROOM)
     if not taker and USE_ALL[job.cat] then taker = pickReceiver(job.char, weight, 1) end
+    local heavyAt = leftHeavy[avatar] or {}
+    local lit = glowing[job.from]
     if not taker then
-        -- don't keep coming back for it every few seconds
-        if skip[avatar] then skip[avatar][job.from] = now() + RECHECK_EMPTY end
-        setGlow(job.from, "glow", avatar)
+        heavyAt[job.from] = heavyAt[job.from] or {}
+        heavyAt[job.from][itemGuid] = true
+        if not lit or lit.kind ~= "quest" then setGlow(job.from, "glow", avatar) end
+        if skip[avatar] then skip[avatar][job.from] = glowRecheck(job.from, avatar) end
         if (tooHeavy[avatar] or 0) + 60000 < now() then
             tooHeavy[avatar] = now()
             Osi.ShowNotification(job.char, LC(job.char, "True Auto Loot: everyone is carrying too much, left some things behind."))
@@ -490,7 +517,10 @@ local function giveItem(job)
             if landed and landed.ServerItem then landed.ServerItem.DontAddToHotbar = true end
         end)
     end
-    Loot.unglow(job.from, avatar)
+    local heavy = heavyAt[job.from]
+    if heavy then heavy[itemGuid] = nil end
+    -- there may be something left in there that it sparkles for
+    if not (heavy and next(heavy)) and not (lit and lit.kind == "quest") then Loot.unglow(job.from, avatar) end
 end
 
 function Loot.removed(itemGuid, holder)
@@ -604,7 +634,7 @@ end
 
 function Loot.clear()
     queue, queued, lastScan, busy, glowing, pending, fresh, tooHeavy = {}, {}, {}, {}, {}, {}, {}, {}
-    handLooted, cameFrom, moving, emptyNow = {}, {}, {}, {}
+    handLooted, cameFrom, moving, emptyNow, leftHeavy = {}, {}, {}, {}, {}
     occupiedAt = 0
     Loot.logs = {}
     Loot.forget()
