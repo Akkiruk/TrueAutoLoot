@@ -10,7 +10,7 @@ picks it up on its own (it glows purple instead):
   daggers), so Classify.quest only trusts a template match for keys, notes and other one-off items.
 - bodies with their own looting scene (DB_CustomLootCorpseResponse), never emptied for you.
 
-Loot tables and Transmogrification Lite's table only list items, they're skipped.
+Loot tables, Transmogrification Lite's table and what Scratch can fetch only list items, they're skipped.
 Run (build.sh does it):  python -I quest_notes.py <goals folder> <src folder>
 """
 import collections
@@ -27,7 +27,7 @@ generic = re.compile(r"^(?!UNI_).*_GEN_|^DEC_|^FUR_")
 named = re.compile(r"\b([A-Za-z][A-Za-z0-9_]*?)_(" + GUID + ")")
 bookish = re.compile(r"(?i)(^BOOK_|^S_.*(Note|Letter|Journal|Diary|Book|Orders|Contract|Invitation|Report|Log|Page"
                      r"|Parchment|Map|Ledger|Missive|Plans|Tome)|^LOOT_.*(Note|Letter|Book))")
-skip = re.compile(r"\s*((AND|NOT)\s+)*DB_(WW_TL_|FED_|\w*(Loot|Pool|Drop|Distribution))", re.I)
+skip = re.compile(r"\s*((AND|NOT)\s+)*DB_(WW_TL_|FED_|Camp_Courier_Dog_Fetch|\w*(Loot|Pool|Drop|Distribution))", re.I)
 body = re.compile(r"DB_CustomLootCorpseResponse\([^,]*,\s*[A-Za-z0-9_]*?_(" + GUID + ")")
 
 # --- what counts as picking it up making something happen ---
