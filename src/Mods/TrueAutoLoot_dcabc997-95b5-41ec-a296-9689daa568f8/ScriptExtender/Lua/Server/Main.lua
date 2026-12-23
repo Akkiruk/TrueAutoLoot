@@ -240,7 +240,12 @@ Ext.Osiris.RegisterListener("AddedTo", 3, "after", function(itemGuid, holder, ad
     if not itemGuid then return end
     -- only moved between our own people, or picked up by hand: nothing to remember or glow
     holder = uid(holder)
-    if holder and not Loot.party[Loot.top(holder)] then Loot.checkEmpty(holder) end
+    local top = holder and Loot.top(holder)
+    if top and not Loot.party[top] then
+        Loot.checkEmpty(holder)
+        -- loot mods fill chests and bodies late, often after we already looked inside
+        Loot.forget(top)
+    end
     if Loot.party[Loot.top(itemGuid)] then
         local entity = Ext.Entity.Get(itemGuid)
         if entity and entity.Vars.TrueAutoLoot_Left then entity.Vars.TrueAutoLoot_Left = nil end
