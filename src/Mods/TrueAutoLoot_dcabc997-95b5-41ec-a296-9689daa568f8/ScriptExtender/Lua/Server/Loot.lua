@@ -433,7 +433,7 @@ end
 Loot.top = topHolder
 
 -- a queued job can be a fight or a few seconds old: is where it came from still fine?
-local function stillFine(job, settings)
+local function stillFine(job)
     local source = job.from
     local entity = Ext.Entity.Get(source)
     if not entity then return false end
@@ -457,7 +457,11 @@ local function giveItem(job)
     if holder ~= itemGuid and holder ~= topHolder(job.from) then return end
     local avatar = Loot.avatar(job.char)
     local settings = Loot.get(avatar)
-    if not stillFine(job, settings) then return end
+    if not stillFine(job) then
+        -- they ran past it, whoever comes along behind can still get it
+        if skip[avatar] then skip[avatar][job.from] = nil end
+        return
+    end
     local bodyGuid = Osi.IsCharacter(job.from) == 1 and job.from or nil
     if judgeItem(itemGuid, entity, settings, bodyGuid) ~= "take" then return end
     local amount = math.max(Osi.GetStackAmount(itemGuid) or 1, 1)
