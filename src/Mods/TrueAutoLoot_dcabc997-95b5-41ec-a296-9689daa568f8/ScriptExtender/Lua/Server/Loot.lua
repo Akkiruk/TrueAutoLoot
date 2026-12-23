@@ -189,9 +189,9 @@ local function isCampChest(chestGuid)
     return campChests[chestGuid] or (Osi.GetTemplate(chestGuid) or ""):find("^CONT_PlayerCampChest") ~= nil
 end
 
-local function openable(chestGuid, entity)
+local function openable(chestGuid, entity, bodyGuid)
     return not isCampChest(chestGuid) and Osi.IsLocked(chestGuid) ~= 1 and Osi.IsTrapArmed(chestGuid) ~= 1
-        and not isStealing(chestGuid) and not wasOurs(chestGuid, entity) and not isHidden(entity)
+        and not isStealing(chestGuid, bodyGuid) and not wasOurs(chestGuid, entity) and not isHidden(entity)
 end
 
 local function ownedBody(bodyGuid)
@@ -210,7 +210,7 @@ end
 local function sweepInside(entity, settings, found, depth, bodyGuid)
     for _, entry in ipairs(listContents(entity)) do
         if Osi.IsContainer(entry.id) == 1 then
-            if depth < 2 and openable(entry.id, entry.e) and not QUEST_ITEMS[entry.id] then
+            if depth < 2 and openable(entry.id, entry.e, bodyGuid) and not QUEST_ITEMS[entry.id] then
                 sweepInside(entry.e, settings, found, depth + 1, bodyGuid)
             end
         else
