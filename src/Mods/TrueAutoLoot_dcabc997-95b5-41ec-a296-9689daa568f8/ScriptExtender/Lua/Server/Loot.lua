@@ -29,6 +29,8 @@ local PER_TICK = 12
 local SCAN_EVERY = 1200
 -- a little room left over, so someone filled up during a strength buff can still walk after it
 local HEADROOM = 0.9
+-- what people mind missing most may fill that last bit too
+local USE_ALL = { magic = true, scrolls = true }
 
 local function now()
     return Ext.Utils.MonotonicTime()
@@ -380,21 +382,22 @@ end
 
 local pending = {} -- char -> weight already sent their way this tick
 
-local function roomLeft(charGuid)
+local function roomLeft(charGuid, category)
     local entity = Ext.Entity.Get(charGuid)
     local carried = entity and entity.InventoryWeight and entity.InventoryWeight.Weight
     local limit = entity and entity.EncumbranceStats and entity.EncumbranceStats.UnencumberedWeight
     if not carried or not limit then return 0 end
-    return limit * HEADROOM - carried - (pending[charGuid] or 0)
+    return limit * (USE_ALL[category] and 1 or HEADROOM) - carried - (pending[charGuid] or 0)
 end
 
 -- the one who walked past gets it, unless that would slow them down
-local function pickReceiver(charGuid, weight)
-    if roomLeft(charGuid) >= weight then return charGuid end
+local function pickReceiver(charGuid, weight, category)
+    -- weightless things fit even on someone who's already full
+    if weight <= 0 or roomLeft(charGuid, category) >= weight then return charGuid end
     local bestChar, bestRoom
     for member in pairs(Loot.party) do
         if member ~= charGuid and Loot.avatar(member) == Loot.avatar(charGuid) and Loot.looter(member) and not Loot.blocked(member) then
-            local space = roomLeft(member)
+            local space = roomLeft(member, category)
             if space >= weight and (not bestRoom or space > bestRoom) then bestChar, bestRoom = member, space end
         end
     end
@@ -459,10 +462,11 @@ local function giveItem(job)
     if judgeItem(itemGuid, entity, settings, bodyGuid) ~= "take" then return end
     local amount = math.max(Osi.GetStackAmount(itemGuid) or 1, 1)
     local weight = (entity.Data and tonumber(entity.Data.Weight) or 0) * amount
-    local taker = pickReceiver(job.char, weight)
+    local taker = pickReceiver(job.char, weight, job.cat)
     if not taker then
         -- don't keep coming back for it every few seconds
         if skip[avatar] then skip[avatar][job.from] = now() + RECHECK_EMPTY end
+        setGlow(job.from, "glow", avatar)
         if (tooHeavy[avatar] or 0) + 60000 < now() then
             tooHeavy[avatar] = now()
             Osi.ShowNotification(job.char, LC(job.char, "True Auto Loot: everyone is carrying too much, left some things behind."))
