@@ -24,6 +24,9 @@ local GLOW_MS = 12000 -- refreshed while someone is near, runs out by itself aft
 local RECHECK_EMPTY = 20000
 local RECHECK_TOOK = 3000
 local MAX_HEIGHT = 2.5
+-- paintings, hanging meat and the top shelf can be this high, if it's our floor they hang above
+local MAX_HANGING = 6
+local EYES = 1.7
 -- line of sight is picky about small things on the floor, so right next to it distance is enough
 local CLOSE, CLOSE_HEIGHT = 2, 1.5
 local PER_TICK = 12
@@ -339,14 +342,40 @@ local function visitObject(targetGuid, entity, settings, found)
     end
 end
 
+-- a balcony or the storey above has a floor of its own
+local function hangsAbove(standY, x, y, z)
+    local floorY
+    for _, height in pairs(Ext.Level.GetHeightsAt(x, z)) do
+        if height <= y + 0.3 and (not floorY or height > floorY) then floorY = height end
+    end
+    return floorY ~= nil and math.abs(floorY - standY) <= MAX_HEIGHT
+end
+
+-- CanSeeThrough without the 2 is on secret doors and walls you can break, the game can't see through those either
+local function isClear(from, to)
+    return not Ext.Level.RaycastAny(from, to, { "Static", "Dynamic" }, { "Scenery", "Terrain", "Item" }, { "CanSeeThrough2" }, 1)
+end
+
 -- close enough and in plain sight, like for a person standing there
 local function reachable(charGuid, targetGuid, x, y, z)
     local targetX, targetY, targetZ = Osi.GetPosition(targetGuid)
     if not targetX then return false end
-    local heightDiff = math.abs(targetY - y)
-    if heightDiff > MAX_HEIGHT then return false end
-    if (targetX - x) ^ 2 + (targetZ - z) ^ 2 <= CLOSE * CLOSE and heightDiff <= CLOSE_HEIGHT then return true end
-    return Osi.HasLineOfSight(charGuid, targetGuid) == 1
+    local up = targetY - y
+    local isHigh = up > MAX_HEIGHT
+    if up < -MAX_HEIGHT or up > MAX_HANGING or isHigh and not hangsAbove(y, targetX, targetY, targetZ) then return false end
+    local flatDist = (targetX - x) ^ 2 + (targetZ - z) ^ 2
+    if flatDist <= CLOSE * CLOSE and math.abs(up) <= CLOSE_HEIGHT then return true end
+    if Osi.HasLineOfSight(charGuid, targetGuid) == 1 then return true end
+    -- the game says no to paintings, they sit a few cm inside their wall. So look at the spot right
+    -- in front of it too
+    local eyes = { x, y + EYES, z }
+    local step = 0.1 / math.sqrt(flatDist + (up - EYES) ^ 2)
+    local front = { targetX + (x - targetX) * step, targetY + (eyes[2] - targetY) * step, targetZ + (z - targetZ) * step }
+    if isClear(eyes, front) then return true end
+    if isHigh then return false end
+    -- and to anything behind a table or a crate, a person just looks over that
+    local above = { targetX, targetY + 1.5, targetZ }
+    return isClear(eyes, above) and isClear({ targetX, targetY + 0.2, targetZ }, above)
 end
 
 local function scanAround(charGuid, settings, manual)
