@@ -4,7 +4,7 @@ Settings = {}
 -- one row each in the window, in this order. what = what the row covers, for the tooltip
 Settings.CATS = {
     { id = "gold", name = N("Gold"), what = N("Coins and gold piles."), def = "take" },
-    { id = "gems", name = N("Gems"), what = N("Gems."), def = "take" },
+    { id = "gems", name = N("Gems, ingots and jewelry"), what = N("Gems, bars of gold or silver, and jewelry you can't wear, like brooches and earrings. Rings and amulets you can wear count as armour."), def = "take" },
     { id = "potions", name = N("Potions and elixirs"), what = N("Healing potions, elixirs and other drinkable potions."), def = "take" },
     { id = "scrolls", name = N("Scrolls"), what = N("Spell scrolls."), def = "take" },
     { id = "arrows", name = N("Arrows"), what = N("Special arrows."), def = "take" },
@@ -36,6 +36,7 @@ function Settings.defaults()
         lockedLoot = true,
         popups = true,
         junkWares = true,
+        junkMin = 0, -- gold, for one item. 0 = all junk
         emptyLabel = true,
         who = "party", -- party, main or active: who picks things up
         welcomed = false,
@@ -59,6 +60,7 @@ function Settings.clean(saved)
     end
     if result.who ~= "party" and result.who ~= "main" and result.who ~= "active" then result.who = "party" end
     result.range = math.max(Settings.RANGE_MIN, math.min(Settings.RANGE_MAX, math.floor(result.range + 0.5)))
+    result.junkMin = math.max(0, math.floor(result.junkMin))
     if type(saved.cats) == "table" then
         for catId in pairs(result.cats) do
             if isMode(saved.cats[catId]) then result.cats[catId] = saved.cats[catId] end

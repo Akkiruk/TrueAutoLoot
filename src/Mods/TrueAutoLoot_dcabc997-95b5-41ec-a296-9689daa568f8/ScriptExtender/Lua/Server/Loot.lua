@@ -165,6 +165,7 @@ local function judgeItem(itemGuid, entity, settings, bodyGuid)
     local nameKey = Classify.nameKey(entity)
     if nameKey and settings.never[nameKey] then return nil end
     local category = Classify.cat(entity, itemInfo)
+    if category == "junk" and Classify.value(entity) < settings.junkMin then return nil end
     local pickMode = category and settings.cats[category]
     if pickMode == "take" or pickMode == "glow" then return pickMode, category end
 end

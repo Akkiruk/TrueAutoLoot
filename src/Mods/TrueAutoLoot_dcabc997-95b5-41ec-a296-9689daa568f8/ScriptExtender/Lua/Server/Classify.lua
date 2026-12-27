@@ -19,6 +19,9 @@ local TAG = {
     lockpick = "1013e720-9b0f-4783-8686-9b5506840088",
 }
 
+-- shiny things that only sell. The jewelry has nothing in common but its name
+local TRINKETS = { "Brooch", "Earring", "Locket", "Harper_Pin", "Necklace", "Bracelet", "Pendant" }
+
 local cache = {}
 
 -- stats attributes depend on the modifier list, reading a missing one throws
@@ -112,6 +115,16 @@ local function itemType(itemGuid, statEntry, base, template)
     return "misc"
 end
 
+local function isPrecious(itemGuid, base)
+    -- the Selune and Shar idols are built on a silver bar
+    if hasBase(base, "OBJ_Metalbar*") then return not base.OBJ_Idol_Selune end
+    local templateName = Osi.GetTemplate(itemGuid) or ""
+    for _, word in ipairs(TRINKETS) do
+        if templateName:find(word, 1, true) then return true end
+    end
+    return false
+end
+
 local function buildInfo(itemGuid, template, statsId)
     local statEntry = statsId and Ext.Stats.Get(statsId)
     local base = statBases(statsId)
@@ -119,6 +132,7 @@ local function buildInfo(itemGuid, template, statsId)
     itemInfo.gold = base._Gold == true or template == GOLD
     itemInfo.type = itemType(itemGuid, statEntry, base, template)
     itemInfo.gear = GEAR[itemInfo.type] == true
+    itemInfo.precious = itemInfo.type == "misc" and isPrecious(itemGuid, base)
     itemInfo.rotten = statsId ~= nil and statsId:find("Rotten") ~= nil
     itemInfo.statRarity = statEntry and readStat(statEntry, "Rarity")
     return itemInfo
@@ -172,7 +186,9 @@ function Classify.cat(entity, itemInfo)
     if itemInfo.rotten then return "junk" end
     if itemInfo.gear then return Classify.rarity(entity, itemInfo) > 0 and "magic" or "plain" end
     if CAT[itemInfo.type] then return CAT[itemInfo.type] end
-    if (itemInfo.type == "misc" or itemInfo.type == "usable") and Classify.value(entity) > 0 then return "junk" end
+    if (itemInfo.type == "misc" or itemInfo.type == "usable") and Classify.value(entity) > 0 then
+        return itemInfo.precious and "gems" or "junk"
+    end
 end
 
 -- the name it's shown with; the handle is the same in every language, so "never pick this up"

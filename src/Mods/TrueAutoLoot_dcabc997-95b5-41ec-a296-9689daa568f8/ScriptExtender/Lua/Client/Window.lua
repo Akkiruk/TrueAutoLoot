@@ -46,10 +46,10 @@ local render, fillLog
 
 -- every change goes off by itself, a moment later so dragging the slider isn't a flood
 local sendSeq = 0
-local function changed()
+local function changed(delay)
     sendSeq = sendSeq + 1
     local mySeq = sendSeq
-    Ext.Timer.WaitFor(300, function()
+    Ext.Timer.WaitFor(delay or 300, function()
         if mySeq == sendSeq and settings then askServer("Set", { settings = settings }) end
     end)
 end
@@ -78,6 +78,7 @@ local function categories(parent)
     -- shares of the width, so longer words in other languages still fit
     catTable:AddColumn("Kind", "WidthStretch", 1.6)
     for i = 1, 3 do catTable:AddColumn("Mode" .. i, "WidthStretch", 1) end
+    local junkGroup = parent:AddGroup("TALjunk")
     for _, category in ipairs(Settings.CATS) do
         local tableRow = catTable:AddRow()
         local nameText = tableRow:AddCell():AddText(L(category.name))
@@ -91,11 +92,24 @@ local function categories(parent)
             radio.OnChange = function()
                 for j, other in ipairs(radios) do other.Active = j == i end
                 settings.cats[category.id] = pickMode.id
+                junkGroup.Visible = settings.cats.junk ~= "off"
                 changed()
             end
             radios[i] = radio
         end
     end
+    junkGroup.Visible = settings.cats.junk ~= "off"
+    junkGroup:AddText(L("Only junk worth at least"))
+    local minInput = junkGroup:AddInputInt(L("gold") .. "##junkMin", settings.junkMin)
+    minInput.SameLine = true
+    minInput.ItemWidth = 140
+    minInput.OnChange = function(input)
+        if input.Value[1] < 0 then input.Value = { 0, 0, 0, 0 } end
+        settings.junkMin = input.Value[1]
+        -- halfway through typing 50 it says 5, don't go and grab all of that
+        changed(1500)
+    end
+    addNote(junkGroup, L("Leave it at 0 for all junk. It looks at the price of one item, not of the whole stack."))
     addNote(parent, L("Sparkle: the thing stays where it is and glows red. If it's inside a chest or on a body, the chest or body glows."), RED)
     addNote(parent, L("Quest items are never picked up for you, because picking them up can start a scene. They glow purple instead, grab them yourself."), PURPLE)
 end
@@ -143,6 +157,8 @@ render = function()
     local status = window:AddText("")
     lootButton.OnClick = function()
         status.Label = ""
+        -- a minimum typed just now may not be sent yet
+        askServer("Set", { settings = settings })
         askServer("Now", {}, function(reply)
             local reason = reply.reason or reply.error
             if reason then
@@ -249,6 +265,7 @@ local WHY = {
     N("It's locked or trapped. Pick the lock or disarm it yourself, then it counts."),
     N("You dropped it, threw it or put it there yourself."),
     N("Its row is set to Sparkle or Leave, or you pressed Never on it."),
+    N("It's junk that's worth less than the minimum you set."),
     N("It's too far, on another floor, or behind a wall."),
     N("Everyone would be weighed down. It tells you when that happens."),
     N("You're in a fight, a conversation or trading. It waits until that's over."),
