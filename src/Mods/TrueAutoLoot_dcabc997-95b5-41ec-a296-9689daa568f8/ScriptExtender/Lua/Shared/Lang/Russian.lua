@@ -45,7 +45,7 @@ Lang.add("Russian", {
     ["Wares go in the Sell All Wares button when you trade."] = "Товары попадают под кнопку «Продать все товары» при торговле.",
     ["Back to the recommended settings"] = "Вернуть рекомендуемые настройки",
     ["Your Never list stays as it is."] = "Твой список «Никогда» не изменится.",
-    ["Changes save by themselves. In co-op every player has their own settings, for the characters they control."] = "Изменения сохраняются сами. В совместной игре у каждого игрока свои настройки для персонажей, которыми он управляет.",
+    ["Changes save by themselves, and your next new game starts with them too. In co-op every player has their own settings, for the characters they control."] = "Изменения сохраняются сами, и следующая новая игра тоже начнётся с ними. В совместной игре у каждого игрока свои настройки для персонажей, которыми он управляет.",
     ["It belongs to someone, so taking it would be stealing."] = "Это чьё-то, так что взять это будет кражей.",
     ["It's a quest item. Those glow purple, pick them up yourself."] = "Это предмет для задания. Такие светятся фиолетовым, подбирай их сам.",
     ["It's locked or trapped. Pick the lock or disarm it yourself, then it counts."] = "Заперто или с ловушкой. Вскрой замок или обезвредь ловушку сам, тогда считается.",

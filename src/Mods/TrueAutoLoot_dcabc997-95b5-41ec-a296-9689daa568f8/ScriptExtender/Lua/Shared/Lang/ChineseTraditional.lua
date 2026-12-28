@@ -45,7 +45,7 @@ Lang.add("ChineseTraditional", {
     ["Wares go in the Sell All Wares button when you trade."] = "交易時，貨品會算進「出售所有貨品」按鈕。",
     ["Back to the recommended settings"] = "恢復建議設定",
     ["Your Never list stays as it is."] = "你的「不再撿」清單不會變。",
-    ["Changes save by themselves. In co-op every player has their own settings, for the characters they control."] = "變更會自動儲存。連線時每個玩家都有自己的設定，管自己控制的角色。",
+    ["Changes save by themselves, and your next new game starts with them too. In co-op every player has their own settings, for the characters they control."] = "變更會自動儲存，下次開新遊戲時也會沿用。連線時每個玩家都有自己的設定，管自己控制的角色。",
     ["It belongs to someone, so taking it would be stealing."] = "它是別人的東西，拿了就是偷。",
     ["It's a quest item. Those glow purple, pick them up yourself."] = "它是任務物品。任務物品會發紫光，請自己去撿。",
     ["It's locked or trapped. Pick the lock or disarm it yourself, then it counts."] = "它上了鎖或有陷阱。自己開鎖或拆掉陷阱後就算數了。",

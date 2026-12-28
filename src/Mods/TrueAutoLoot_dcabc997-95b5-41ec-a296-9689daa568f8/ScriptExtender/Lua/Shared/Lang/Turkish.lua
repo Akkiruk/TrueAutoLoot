@@ -45,7 +45,7 @@ Lang.add("Turkish", {
     ["Wares go in the Sell All Wares button when you trade."] = "Ticaret yaparken mallar Tüm Malları Sat düğmesine dahil olur.",
     ["Back to the recommended settings"] = "Önerilen ayarlara dön",
     ["Your Never list stays as it is."] = "Asla listen olduğu gibi kalır.",
-    ["Changes save by themselves. In co-op every player has their own settings, for the characters they control."] = "Değişiklikler kendiliğinden kaydedilir. Co-op'ta her oyuncunun, kontrol ettiği karakterler için kendi ayarları vardır.",
+    ["Changes save by themselves, and your next new game starts with them too. In co-op every player has their own settings, for the characters they control."] = "Değişiklikler kendiliğinden kaydedilir, bir sonraki yeni oyunun da onlarla başlar. Co-op'ta her oyuncunun, kontrol ettiği karakterler için kendi ayarları vardır.",
     ["It belongs to someone, so taking it would be stealing."] = "Birine ait, yani almak hırsızlık olur.",
     ["It's a quest item. Those glow purple, pick them up yourself."] = "Bu bir görev eşyası. Bunlar mor parlar, kendin al.",
     ["It's locked or trapped. Pick the lock or disarm it yourself, then it counts."] = "Kilitli ya da tuzaklı. Kilidi kendin aç ya da tuzağı kendin etkisiz hale getir, sonra sayılır.",

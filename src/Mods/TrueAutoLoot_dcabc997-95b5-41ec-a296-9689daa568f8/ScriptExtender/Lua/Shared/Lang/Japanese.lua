@@ -45,7 +45,7 @@ Lang.add("Japanese", {
     ["Wares go in the Sell All Wares button when you trade."] = "売り物は取引のときに「売り物をすべて売る」ボタンで売れます。",
     ["Back to the recommended settings"] = "おすすめの設定に戻す",
     ["Your Never list stays as it is."] = "「もう拾わない」リストはそのままです。",
-    ["Changes save by themselves. In co-op every player has their own settings, for the characters they control."] = "変更は自動で保存されます。協力プレイでは、各プレイヤーが自分の操作するキャラクター用に自分の設定を持ちます。",
+    ["Changes save by themselves, and your next new game starts with them too. In co-op every player has their own settings, for the characters they control."] = "変更は自動で保存され、次に始めるニューゲームにも引き継がれます。協力プレイでは、各プレイヤーが自分の操作するキャラクター用に自分の設定を持ちます。",
     ["It belongs to someone, so taking it would be stealing."] = "誰かの持ち物なので、取ると盗みになります。",
     ["It's a quest item. Those glow purple, pick them up yourself."] = "クエストアイテムです。紫色に光るので、自分で拾ってください。",
     ["It's locked or trapped. Pick the lock or disarm it yourself, then it counts."] = "鍵か罠がかかっています。自分で鍵を開けるか罠を解除すれば対象になります。",

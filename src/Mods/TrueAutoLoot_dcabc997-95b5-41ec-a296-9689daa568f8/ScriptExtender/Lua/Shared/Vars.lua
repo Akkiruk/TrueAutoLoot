@@ -7,7 +7,7 @@ Ext.Vars.RegisterUserVariable("TrueAutoLoot_Left", serverOnly)
 Ext.Vars.RegisterModVariable(ModuleUUID, "TrueAutoLoot", serverOnly)
 
 Net = {}
-for _, name in ipairs({ "Get", "Set", "Now", "Never", "Log", "Feed", "Open", "Lang", "Empty" }) do
+for _, name in ipairs({ "Get", "Set", "Now", "Never", "Log", "Feed", "Open", "Lang", "Empty", "Start" }) do
     Net[name] = Ext.Net.CreateChannel(ModuleUUID, "TrueAutoLoot_" .. name)
 end
 Lang.hello(Net.Lang)

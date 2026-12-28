@@ -33,10 +33,26 @@ local function clearChildren(parent)
     for _, child in ipairs(parent.Children) do child:Destroy() end
 end
 
+-- the last settings stay on this PC too, so the next new game starts with them.
+-- a .txt because the modpack tools send every .json along to other people
+local LAST = "TrueAutoLoot/last-settings.txt"
+
+local function keepLast()
+    Ext.IO.SaveFile(LAST, Ext.Json.Stringify(settings))
+end
+
+local function readLast()
+    local ok, last = pcall(Ext.Json.Parse, Ext.IO.LoadFile(LAST) or "{}")
+    return ok and last or {}
+end
+
 local function askServer(channel, request, onReply)
     Net[channel]:RequestToServer(request or {}, function(reply)
         if reply.settings then settings = reply.settings end
-        if reply.never and settings then settings.never = reply.never end
+        if reply.never and settings then
+            settings.never = reply.never
+            keepLast()
+        end
         if reply.log then pickups = reply.log end
         if onReply then onReply(reply) end
     end)
@@ -50,7 +66,10 @@ local function changed(delay)
     sendSeq = sendSeq + 1
     local mySeq = sendSeq
     Ext.Timer.WaitFor(delay or 300, function()
-        if mySeq == sendSeq and settings then askServer("Set", { settings = settings }) end
+        if mySeq == sendSeq and settings then
+            askServer("Set", { settings = settings })
+            keepLast()
+        end
     end)
 end
 
@@ -255,8 +274,9 @@ render = function()
         settings = Settings.defaults()
         settings.never, settings.welcomed = never, welcomed
         askServer("Set", { settings = settings }, function() redraw() end)
+        keepLast()
     end
-    addNote(window, L("Changes save by themselves. In co-op every player has their own settings, for the characters they control."))
+    addNote(window, L("Changes save by themselves, and your next new game starts with them too. In co-op every player has their own settings, for the characters they control."))
 end
 
 local WHY = {
@@ -357,6 +377,7 @@ local function showWelcome()
         local function dismiss()
             settings.welcomed = true
             askServer("Set", { settings = settings })
+            keepLast()
             welcomeWindow.Open = false
         end
         openButton.OnClick = function() dismiss(); showWindow() end
@@ -394,6 +415,12 @@ local function checkReady()
             Ext.Timer.WaitFor(reply.error and 3000 or 10000, checkReady)
             return
         end
+        if reply.new then
+            askServer("Start", { settings = readLast() }, showWelcome)
+            return
+        end
+        -- from before we kept them
+        if settings.welcomed and not Ext.IO.LoadFile(LAST) then keepLast() end
         showWelcome()
         if window and window.Open then render() end
     end)

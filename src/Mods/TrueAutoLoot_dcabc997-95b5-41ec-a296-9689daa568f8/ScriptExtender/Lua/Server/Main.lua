@@ -54,7 +54,18 @@ function Loot.sendLog(avatar)
 end
 
 onRequest(Net.Get, function(request, userId, avatar)
-    return { settings = Loot.get(avatar), log = logFor(avatar), ready = playing }
+    return { settings = Loot.get(avatar), log = logFor(avatar), ready = playing, new = Loot.settings[avatar] == nil }
+end)
+
+-- a new game starts with what the player had last time
+onRequest(Net.Start, function(request, userId, avatar)
+    if not Loot.settings[avatar] then
+        Loot.settings[avatar] = Settings.clean(request.settings)
+        saveSettings()
+        Loot.sendEmpty(userId, Loot.settings[avatar].emptyLabel)
+        Loot.forget()
+    end
+    return { settings = Loot.settings[avatar] }
 end)
 
 onRequest(Net.Set, function(request, userId, avatar)
@@ -101,6 +112,7 @@ onRequest(Net.Never, function(request, userId, avatar)
         else
             settings.never[request.key] = nil
         end
+        Loot.settings[avatar] = settings
         saveSettings()
         Loot.forget()
     end

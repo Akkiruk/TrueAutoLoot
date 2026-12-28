@@ -45,7 +45,7 @@ Lang.add("Polish", {
     ["Wares go in the Sell All Wares button when you trade."] = "Towary trafiają pod przycisk Sprzedaj wszystkie towary podczas handlu.",
     ["Back to the recommended settings"] = "Przywróć zalecane ustawienia",
     ["Your Never list stays as it is."] = "Twoja lista Nigdy zostaje bez zmian.",
-    ["Changes save by themselves. In co-op every player has their own settings, for the characters they control."] = "Zmiany zapisują się same. W co-opie każdy gracz ma własne ustawienia dla postaci, którymi steruje.",
+    ["Changes save by themselves, and your next new game starts with them too. In co-op every player has their own settings, for the characters they control."] = "Zmiany zapisują się same, a następna nowa gra też się z nimi zacznie. W co-opie każdy gracz ma własne ustawienia dla postaci, którymi steruje.",
     ["It belongs to someone, so taking it would be stealing."] = "Należy do kogoś, więc wzięcie tego byłoby kradzieżą.",
     ["It's a quest item. Those glow purple, pick them up yourself."] = "To przedmiot z zadania. Takie świecą na fioletowo, podnieś je sam.",
     ["It's locked or trapped. Pick the lock or disarm it yourself, then it counts."] = "Jest zamknięte albo ma pułapkę. Otwórz zamek albo rozbrój pułapkę sam, wtedy się liczy.",
