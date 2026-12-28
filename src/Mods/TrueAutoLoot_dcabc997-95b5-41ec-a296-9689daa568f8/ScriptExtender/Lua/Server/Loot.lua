@@ -14,12 +14,15 @@ local queued = {}   -- item -> true while it waits in the queue
 local lastScan = {} -- char -> { x, z, time }
 local busy = {}     -- char -> time it may loot again
 local campChests = {}
+local waiting = {}    -- avatar -> since when we've been waiting for their last settings
 local handLooted = {} -- body or chest a player took something out of themselves: no more sparkle
 local cameFrom = {}   -- item -> the body or chest it just left
 local moving = {}     -- item -> when we moved it ourselves
 local emptyNow = {}   -- chest -> true while nothing's in it
 local leftHeavy = {}  -- avatar -> object -> the items in it nobody could carry
 
+-- a new game asks the player's PC what they had last time, no answer by then means the defaults
+local ANSWER_MS = 30000
 local GLOW_MS = 12000 -- refreshed while someone is near, runs out by itself after
 local RECHECK_EMPTY = 20000
 local RECHECK_TOOK = 3000
@@ -119,12 +122,14 @@ function Loot.looter(charGuid)
 end
 
 function Loot.get(avatar)
-    local settings = Loot.settings[avatar]
-    if not settings then
-        settings = Settings.defaults()
-        Loot.settings[avatar] = settings
-    end
-    return settings
+    return Loot.settings[avatar] or Settings.defaults()
+end
+
+-- taking things before we know if they even want that would be too late to undo
+local function knowsSettings(avatar)
+    if Loot.settings[avatar] then return true end
+    waiting[avatar] = waiting[avatar] or now()
+    return now() - waiting[avatar] > ANSWER_MS
 end
 
 function Loot.forget(object)
@@ -318,9 +323,10 @@ local function visitObject(targetGuid, entity, settings, found)
         end
         if Osi.IsContainer(targetGuid) == 1 then
             if not settings.chests or not openable(targetGuid, entity) then return end
-            -- a chest the story watches being opened: leave it for the player
+            -- a chest the story watches being opened: leave it for the player, until they've emptied it
             if QUEST_ITEMS[targetGuid] then
-                if settings.questGlow then found.glow = "quest" end
+                local isDone = entity.HasOpened and #listContents(entity) == 0
+                if settings.questGlow and not isDone then found.glow = "quest" end
                 return
             end
             sweepInside(entity, settings, found, 0)
@@ -618,7 +624,7 @@ function Loot.tick()
         Loot.refresh()
     end
     for member in pairs(Loot.party) do
-        if Loot.looter(member) and not Loot.blocked(member) then
+        if Loot.looter(member) and not Loot.blocked(member) and knowsSettings(Loot.avatar(member)) then
             local lastSeen = lastScan[member]
             local x, _, z = Osi.GetPosition(member)
             local moved = not lastSeen or not x or (x - lastSeen[1]) ^ 2 + (z - lastSeen[2]) ^ 2 > 2.25
@@ -664,7 +670,7 @@ end
 
 function Loot.clear()
     queue, queued, lastScan, busy, glowing, pending, fresh, tooHeavy = {}, {}, {}, {}, {}, {}, {}, {}
-    handLooted, cameFrom, moving, emptyNow, leftHeavy = {}, {}, {}, {}, {}
+    handLooted, cameFrom, moving, emptyNow, leftHeavy, waiting = {}, {}, {}, {}, {}, {}
     occupiedAt = 0
     Loot.logs = {}
     Loot.forget()
