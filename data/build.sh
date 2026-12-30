@@ -24,4 +24,7 @@ for f in "$here"/loca/*.xml; do
     mkdir -p "$src/Localization/$lang"
     "$divine" -g bg3 -a convert-loca -s "$(w "$f")" -d "$(w "$src/Localization/$lang/TrueAutoLoot.loca")"
 done
+# Latin American Spanish is a language of its own in the game
+mkdir -p "$src/Localization/LatinSpanish"
+cp "$src/Localization/Spanish/TrueAutoLoot.loca" "$src/Localization/LatinSpanish/"
 "$divine" -g bg3 -a create-package -c lz4 -s "$(w "$src")" -d "$(w "$here/../ready/TrueAutoLoot.pak")"
