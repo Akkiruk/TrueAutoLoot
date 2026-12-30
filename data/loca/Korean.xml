@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<contentList>
+  <content contentuid="h8b5a09acgc280g4ce8g9ba9gb6f61876a897" version="1">자동 줍기 설정</content>
+  <content contentuid="head03bbag2936g45a3gad1dgef0c053d36e5" version="1">True Auto Loot가 무엇을 주울지 고릅니다. 절대 훔치지 않고, 퀘스트 아이템을 줍지 않으며, 잠겼거나 함정이 있는 것을 열지 않습니다.</content>
+  <content contentuid="h32873188g0cb2g49bdgb6efg37a0e86b913a" version="1">주변 모두 줍기</content>
+  <content contentuid="hc8c6eca6g7d79g42fdg9bbbg8b9df55bae8d" version="1">True Auto Loot에서 줍기로 설정한 것을 지금 주변에서 모두 줍습니다. 자동 줍기가 꺼져 있어도 됩니다.</content>
+  <content contentuid="ha06064f0gafbcg44afg886eg5304ac84dff2" version="1">전리품</content>
+  <content contentuid="h45e757a1g2b51g4c13g835eg99fdb52c0ecd" version="1">퀘스트 아이템</content>
+</contentList>
